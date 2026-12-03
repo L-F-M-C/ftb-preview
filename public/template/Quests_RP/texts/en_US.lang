@@ -67,3 +67,4 @@ tzgq.ui.close=Close
 
 tzgq.ui.chapters=Chapters
 tzgq.ui.chest_inventory_space=Leave one inventory slot empty to open the quest book.
+tzgq.ui.chest_page_ready=Use the quest book again to open the selected page.

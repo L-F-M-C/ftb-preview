@@ -27,11 +27,11 @@ it("exports the native chest route and rejects a swapped fixed container slot", 
   const ui = JSON.parse(new TextDecoder().decode(files.get(path)));
   const route = built.pages.find(page => page.pageId === "route")!;
   const pageKey = `tzgq_page_${route.layoutId}`;
-  const page = ui.tzgq_quest_book.controls[0].tzgq_data.controls.find((group: Record<string, unknown>) => group[pageKey])[pageKey];
-  expect(page.collection_index).toBe(0);
-  expect(page.bindings).toContainEqual(expect.objectContaining({
-    binding_name: "#hover_text", binding_collection_name: "container_items",
-  }));
+  const page = ui[pageKey].controls[0].tzgq_data.controls[0].content;
+  const routes = ui.small_chest_screen.modifications[0].value;
+  const match = routes.find((entry: { $screen_content: string }) => entry.$screen_content === `chest.${pageKey}`);
+  expect(match.requires).toMatch(/^\(\$new_container_title = '(?:§[0-9a-fr])+'\)$/);
+  expect(page.bindings).toBeUndefined();
   expect(JSON.stringify(page)).not.toContain('"factory"');
   const first = page.controls.find((group: Record<string, unknown>) => group.action_0).action_0;
   first.controls.find((group: Record<string, unknown>) => group.press).press.collection_index = 2;

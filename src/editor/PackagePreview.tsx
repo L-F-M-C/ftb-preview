@@ -16,7 +16,7 @@ import { UiTexture, type Texture } from "./UiTexture";
 
 const isControl = (value: UiControl | string | undefined): value is UiControl => !!value && typeof value === "object";
 type Artifact = Awaited<ReturnType<typeof buildPackFiles>> & {
-  controls: Record<string, UiControl | string>;
+  controls: Record<string, UiControl | string | undefined>;
   textures: Map<string, Texture>;
   language: LangPack;
 };
@@ -59,9 +59,9 @@ export function PackagePreview({ reference }: { reference: string | null }) {
           template, uploads, loadFrame: fetchAsset, confirmOverLimit: true,
         }, true);
         if (canceled) return;
-        const chest = readJson<{ tzgq_quest_book: UiControl }>(result.files, UI_FILE)!;
-        const collection = chest.tzgq_quest_book.controls?.[0].tzgq_data;
-        const controls = Object.fromEntries(collection?.controls?.flatMap((group) => Object.entries(group)) ?? []);
+        const chest = readJson<Record<string, UiControl>>(result.files, UI_FILE)!;
+        const controls = Object.fromEntries(Object.entries(chest).filter(([name]) => name.startsWith("tzgq_page_"))
+          .map(([name, screen]) => [name, screen.controls?.[0].tzgq_data.controls?.[0].content]));
         const textures = new Map<string, Texture>();
         for (const [path, bytes] of result.files) {
           if (!path.startsWith("Quests_RP/textures/") || !path.endsWith(".png")) continue;

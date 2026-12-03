@@ -1,7 +1,7 @@
-// Slot 0 identifies the active page. The following slots match layout.js.
+// Slot 0 is reserved. The following slots match layout.js.
 export function chestSlots(layout, quests, stateForQuest, dependencyState) {
   const states = new Map();
-  const slots = [{ text: layout.token.split("/").at(-1) }];
+  const slots = [{}];
   for (const action of layout.actions) {
     let text;
     if (action.kind === "quest") {

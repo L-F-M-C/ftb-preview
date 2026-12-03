@@ -1,3 +1,4 @@
+import { chestTitle } from "./chestUi";
 import { LOGICAL_VANILLA, VANILLA_ICONS } from "../skin/vanilla-icons";
 import { normalizeNineSlice, pngSize } from "../editor/nineSlice";
 import type { LayoutIndex } from "./checkJsonUi";
@@ -22,24 +23,24 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
   let doc;
   try { doc = JSON.parse(new TextDecoder().decode(raw)); }
   catch { return [`${path}：无法解析容器界面`]; }
-  const route = doc.small_chest_screen?.modifications?.[0]?.value;
-  if (doc.namespace !== "chest" || route?.$screen_content !== "chest.tzgq_quest_book" ||
-      route.requires !== "($new_container_title = 'tzgq.quest_book')") fail("任务书标题路由缺失");
-  const collection = doc.tzgq_quest_book?.controls?.[0]?.tzgq_data as UiControl | undefined;
-  const roots = new Map(children(collection));
-  if (collection?.collection_name !== "container_items") {
-    fail("页签必须绑定 container_items");
-  }
+  const routes = doc.small_chest_screen?.modifications?.[0]?.value;
+  if (doc.namespace !== "chest" || !Array.isArray(routes)) fail("任务书标题路由缺失");
+  const script = new TextDecoder().decode(files.get("Quests_BP/scripts/generated/chestTitles.js"));
+  let titles: Record<string, string> = {};
+  try { titles = JSON.parse(script.replace(/^export const chestTitles = /, "").replace(/;\s*$/, "")); }
+  catch { fail("行为包标题表无法解析"); }
   for (const chapters of Object.values(layouts ?? {})) for (const pages of Object.values(chapters)) {
     for (const page of Object.values(pages)) {
       const id = page.token.split("/").at(-1);
       const name = `tzgq_page_${id}`;
-      const root = roots.get(name);
-      if (root?.collection_index !== 0 ||
-          !root.bindings?.some(binding => binding.binding_collection_name === "container_items" && binding.binding_name === "#hover_text") ||
-          !root.bindings.some(binding => binding.target_property_name === "#visible" &&
-            binding.source_property_name?.endsWith(`= '${id}')`))) {
-        fail(`${name} 缺少页签绑定`);
+      const collection = doc[name]?.controls?.[0]?.tzgq_data as UiControl | undefined;
+      const root = collection?.controls?.[0]?.content;
+      const title = chestTitle(id ?? "");
+      const matches = Array.isArray(routes) ? routes.filter(route => route.$screen_content === `chest.${name}`) : [];
+      if (collection?.collection_name !== "container_items" || !root || root.bindings?.length ||
+          titles[page.token] !== title || matches.length !== 1 ||
+          matches[0].requires !== `($new_container_title = '${title}')`) {
+        fail(`${name} 缺少直接标题路由或容器集合`);
       }
       const clicks = new Set<number>();
       const edges = new Set<number>();

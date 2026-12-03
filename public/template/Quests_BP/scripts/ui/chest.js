@@ -1,5 +1,6 @@
 import { ItemStack, system, world } from "@minecraft/server";
 import { campaigns } from "../config/index.js";
+import { chestTitles } from "../generated/chestTitles.js";
 import { layouts } from "../generated/layout.js";
 import { key, read, recordFor, scopeFor, stateFor, write } from "../progress/store.js";
 import { inspect } from "../conditions/index.js";
@@ -61,8 +62,7 @@ function populate(view) {
     if (text) stack.nameTag = text;
     return stack;
   });
-  // Replace only changed slots. Keep the layout marker last so the destination
-  // page becomes visible after the new action and texture data are present.
+  // Update changed slots without rewriting the entire container.
   for (let index = 1; index < Math.max(next.length, view.slots.length); index++) {
     const current = container.getItem(index);
     const replacement = next[index];
@@ -70,7 +70,6 @@ function populate(view) {
       container.setItem(index, replacement);
     }
   }
-  container.setItem(0, next[0]);
   view.slots = slots;
   write(player, PREFERENCE, { version: 1, campaign: campaign.id, chapter: chapter.id, page: page.id });
 }
@@ -135,7 +134,13 @@ function activate(view, action) {
       }
     }
   }));
-  populate(view);
+  if (action.kind === "chapter" || action.kind === "prev" || action.kind === "next") {
+    // A native container reads its title when it opens. Use a fresh entity for
+    // the selected page so the client reads the new title on the next click.
+    write(player, PREFERENCE, { version: 1, campaign: campaign.id, chapter: view.chapter.id, page: view.page.id });
+    forget(player.id);
+    player.sendMessage(ui("chest_page_ready"));
+  }
 }
 
 export function openBookList(player) {
@@ -248,10 +253,14 @@ export function trackQuestBooks() {
         forget(id);
         if (!player.dimension.isChunkLoaded(position)) continue;
         const entity = player.dimension.spawnEntity(VIEW, position);
-        entity.nameTag = "tzgq.quest_book";
+        entity.nameTag = "§r";
         view = { ...selectPage(player), entity, player, container: inventory(entity), slots: [], open: false };
         views.set(id, view);
-        if (view.campaign && view.container) populate(view);
+        if (view.campaign && view.container) {
+          const layout = layouts[view.campaign.id][view.chapter.id][view.page.id];
+          entity.nameTag = chestTitles[layout.token];
+          populate(view);
+        }
       } catch (error) {
         forget(id);
         console.warn(`[TZGQ] Chest: ${error}`);

@@ -24,37 +24,37 @@ const clickMappings = ["button.menu_select", "button.menu_ok"].map((from_button_
   from_button_id, to_button_id: "button.container_auto_place", mapping_type: "pressed",
 }));
 
+export function chestTitle(layoutId: string) {
+  // The engine keeps the title for routing but the formatting codes have no glyphs.
+  return `§r§0§f${[...layoutId].map((digit) => `§${digit}`).join("")}§r`;
+}
+
 export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<string>) {
-  const groups = pages.map((page) => ({
-    [`tzgq_page_${page.layoutId}`]: {
-      ...pageUi(page, uploadedIcons),
-      collection_index: 0,
-      bindings: [details, hover, bind(`(${normalized} = '${page.layoutId}')`, "#visible")],
-    },
-  }));
+  const screens = Object.fromEntries(pages.map((page) => [`tzgq_page_${page.layoutId}`, {
+    type: "screen", gamepad_cursor: true,
+    anchor_from: "center", anchor_to: "center",
+    button_mappings: [
+      { from_button_id: "button.menu_cancel", to_button_id: "button.menu_exit", mapping_type: "global" },
+      { from_button_id: "button.menu_inventory_cancel", to_button_id: "button.menu_exit", mapping_type: "global" },
+    ],
+    controls: [{ tzgq_data: {
+      type: "collection_panel", collection_name: COLLECTION, size: ["100%", "100%"],
+      controls: [{ content: pageUi(page, uploadedIcons) }],
+    } }],
+  } satisfies UiControl]));
   return {
     namespace: "chest",
     small_chest_screen: {
       "$new_container_title|default": "$container_title",
       modifications: [{
-        array_name: "variables", operation: "insert_back", value: {
-          requires: "($new_container_title = 'tzgq.quest_book')",
-          $screen_content: "chest.tzgq_quest_book",
+        array_name: "variables", operation: "insert_back", value: pages.map((page) => ({
+          requires: `($new_container_title = '${chestTitle(page.layoutId)}')`,
+          $screen_content: `chest.tzgq_page_${page.layoutId}`,
           $screen_bg_content: "common.screen_background",
-          $default_button_mappings: [],
-        },
+        })),
       }],
     },
-    tzgq_quest_book: {
-      type: "screen", gamepad_cursor: true, button_mappings: [
-        { from_button_id: "button.menu_cancel", to_button_id: "button.menu_exit", mapping_type: "global" },
-        { from_button_id: "button.menu_inventory_cancel", to_button_id: "button.menu_exit", mapping_type: "global" },
-      ],
-      controls: [{ tzgq_data: {
-        type: "collection_panel", collection_name: COLLECTION, size: ["100%", "100%"],
-        controls: groups,
-      } }],
-    },
+    ...screens,
   };
 }
 
