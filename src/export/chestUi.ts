@@ -25,14 +25,12 @@ const clickMappings = ["button.menu_select", "button.menu_ok"].map((from_button_
 }));
 
 export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<string>) {
-  const marker = {
-    type: "collection_panel", collection_name: COLLECTION, size: ["100%", "100%"],
-    controls: [{ route_value: {
-      type: "panel", size: [1, 1], collection_index: 0, bindings: [hover],
-    } }],
-  } satisfies UiControl;
   const groups = pages.map((page) => ({
-    [`tzgq_page_${page.layoutId}`]: pageUi(page, uploadedIcons),
+    [`tzgq_page_${page.layoutId}`]: {
+      ...pageUi(page, uploadedIcons),
+      collection_index: 0,
+      bindings: [details, hover, bind(`(${normalized} = '${page.layoutId}')`, "#visible")],
+    },
   }));
   return {
     namespace: "chest",
@@ -52,16 +50,10 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
         { from_button_id: "button.menu_cancel", to_button_id: "button.menu_exit", mapping_type: "global" },
         { from_button_id: "button.menu_inventory_cancel", to_button_id: "button.menu_exit", mapping_type: "global" },
       ],
-      controls: [{ tzgq_data: { ...marker, controls: [
-        ...marker.controls,
-        ...groups.map((group) => {
-          const [name, page] = Object.entries(group)[0];
-          return { [name]: { ...page, bindings: [{
-            ...bind(`(${normalized} = '${name.slice("tzgq_page_".length)}')`, "#visible"),
-            source_control_name: "route_value", resolve_sibling_scope: true,
-          }] } };
-        }),
-      ] } }],
+      controls: [{ tzgq_data: {
+        type: "collection_panel", collection_name: COLLECTION, size: ["100%", "100%"],
+        controls: groups,
+      } }],
     },
   };
 }

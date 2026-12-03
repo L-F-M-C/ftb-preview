@@ -27,16 +27,18 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
       route.requires !== "($new_container_title = 'tzgq.quest_book')") fail("任务书标题路由缺失");
   const collection = doc.tzgq_quest_book?.controls?.[0]?.tzgq_data as UiControl | undefined;
   const roots = new Map(children(collection));
-  if (collection?.collection_name !== "container_items" || roots.get("route_value")?.collection_index !== 0) {
-    fail("页签必须绑定 container_items 槽 0");
+  if (collection?.collection_name !== "container_items") {
+    fail("页签必须绑定 container_items");
   }
   for (const chapters of Object.values(layouts ?? {})) for (const pages of Object.values(chapters)) {
     for (const page of Object.values(pages)) {
       const id = page.token.split("/").at(-1);
       const name = `tzgq_page_${id}`;
       const root = roots.get(name);
-      if (!root?.bindings?.some(binding => binding.target_property_name === "#visible" &&
-          binding.source_control_name === "route_value" && binding.source_property_name?.endsWith(`= '${id}')`))) {
+      if (root?.collection_index !== 0 ||
+          !root.bindings?.some(binding => binding.binding_collection_name === "container_items" && binding.binding_name === "#hover_text") ||
+          !root.bindings.some(binding => binding.target_property_name === "#visible" &&
+            binding.source_property_name?.endsWith(`= '${id}')`))) {
         fail(`${name} 缺少页签绑定`);
       }
       const clicks = new Set<number>();
