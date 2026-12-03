@@ -60,8 +60,12 @@ export function PackagePreview({ reference }: { reference: string | null }) {
         }, true);
         if (canceled) return;
         const chest = readJson<Record<string, UiControl>>(result.files, UI_FILE)!;
-        const controls = Object.fromEntries(Object.entries(chest).filter(([name]) => name.startsWith("tzgq_page_"))
-          .map(([name, screen]) => [name, screen.controls?.[0].tzgq_data.controls?.[0].content]));
+        const root = chest.tzgq_quest_book.controls![0].tzgq_data;
+        const entries = root.controls ?? [];
+        const shared = entries.filter(group => !Object.keys(group).some(name => name.startsWith("tzgq_page_")));
+        const controls = Object.fromEntries(entries.flatMap(group => Object.entries(group))
+          .filter(([name]) => name.startsWith("tzgq_page_"))
+          .map(([name, page]) => [name, { ...root, controls: [...shared, ...(page.controls ?? [])] }]));
         const textures = new Map<string, Texture>();
         for (const [path, bytes] of result.files) {
           if (!path.startsWith("Quests_RP/textures/") || !path.endsWith(".png")) continue;
@@ -130,8 +134,8 @@ export function PackagePreview({ reference }: { reference: string | null }) {
       else if (action.kind === "back" || action.kind === "list") state.setDisplay("list");
     };
     if (isControl(control)) {
-      const rect = controlRect({ x: 0, y: 0, width: 0, height: 0 }, control);
-      const gui = computeGuiLayout(resolution, guiScale, rect);
+      const gui = computeGuiLayout(resolution, guiScale, page.screen);
+      const rect = controlRect({ x: 0, y: 0, ...gui.screen }, control);
       const displayScale = Math.min(space.width / resolution.width, space.height / resolution.height, 1);
       screenStatus = <output>GUI ×{gui.scale} · {Number(gui.screen.width.toFixed(2))} × {Number(gui.screen.height.toFixed(2))} GUI 单位
         {!gui.fits && <strong role="alert"> · 当前分辨率与 GUI 缩放下该页放不下（{gui.maxScale ? `最大 ×${gui.maxScale}` : "无可用倍率"}）</strong>}
@@ -144,7 +148,7 @@ export function PackagePreview({ reference }: { reference: string | null }) {
         }}>
           <div className={`package-shell json-ui-scene ${bounds ? "show-ui-bounds" : ""}`} lang={state.locale}
             data-package-scale={gui.scale} style={{
-              width: rect.width, height: rect.height, left: gui.origin.x * gui.scale, top: gui.origin.y * gui.scale,
+              width: rect.width, height: rect.height, left: rect.x * gui.scale, top: rect.y * gui.scale,
               transform: `scale(${gui.scale})`,
             }}>
             {drawChildren(control, rect, {

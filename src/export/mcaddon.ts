@@ -8,7 +8,7 @@ import { exportGate, validate, type SkinView, type ValidateContext } from "../sc
 import { questShape, type QuestConfig, type Shape } from "../schema/quest";
 import { ACTIVE, CLAIMABLE, COMPLETE, FRAME_PREFIX, LOCKED } from "./contract";
 import { configSource } from "./configJs";
-import { buildChestUi, chestTitle } from "./chestUi";
+import { buildChestUi, CHEST_TITLE } from "./chestUi";
 import { buildJsonUi } from "./jsonUi";
 import { buildLayouts } from "./layout";
 import { encodePNG } from "./png";
@@ -82,8 +82,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   };
   putText(files, "Quests_BP/scripts/config/quests_config.js", configSource(input.config));
   putText(files, "Quests_BP/scripts/generated/layout.js", built.source);
-  const chestTitles = Object.fromEntries(built.pages.map((page) => [page.token, chestTitle(page.layoutId)]));
-  putText(files, "Quests_BP/scripts/generated/chestTitles.js", `export const chestTitles = ${JSON.stringify(chestTitles)};\n`);
+  putText(files, "Quests_BP/scripts/generated/chestTitles.js", `export const chestTitle = ${JSON.stringify(CHEST_TITLE)};\n`);
   putText(files, "Quests_RP/ui/chest_screen.json", `${JSON.stringify(buildChestUi(built.pages, new Set(uploads.keys())), null, 2)}\n`);
   const uiDefs = { ui_defs: ["ui/chest_screen.json", ...(ui?.uiDefs.ui_defs ?? [])] };
   putText(files, "Quests_RP/ui/_ui_defs.json", `${JSON.stringify(uiDefs, null, 2)}\n`);

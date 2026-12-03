@@ -22,8 +22,8 @@ export function controlRect(parent: Rect, control: UiControl): Rect {
   const to = anchors[control.anchor_to ?? "center"] ?? anchors.center;
   const [x, y] = control.offset ?? [0, 0];
   return {
-    x: parent.x + parent.width * from[0] - width * to[0] + x,
-    y: parent.y + parent.height * from[1] - height * to[1] + y,
+    x: parent.x + parent.width * from[0] - width * to[0] + dimension(x, parent.width),
+    y: parent.y + parent.height * from[1] - height * to[1] + dimension(y, parent.height),
     width, height,
   };
 }

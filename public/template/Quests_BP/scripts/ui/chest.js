@@ -1,6 +1,6 @@
 import { ItemStack, system, world } from "@minecraft/server";
 import { campaigns } from "../config/index.js";
-import { chestTitles } from "../generated/chestTitles.js";
+import { chestTitle } from "../generated/chestTitles.js";
 import { layouts } from "../generated/layout.js";
 import { key, read, recordFor, scopeFor, stateFor, write } from "../progress/store.js";
 import { inspect } from "../conditions/index.js";
@@ -70,6 +70,7 @@ function populate(view) {
       container.setItem(index, replacement);
     }
   }
+  container.setItem(0, next[0]);
   view.slots = slots;
   write(player, PREFERENCE, { version: 1, campaign: campaign.id, chapter: chapter.id, page: page.id });
 }
@@ -135,11 +136,7 @@ function activate(view, action) {
     }
   }));
   if (action.kind === "chapter" || action.kind === "prev" || action.kind === "next") {
-    // A native container reads its title when it opens. Use a fresh entity for
-    // the selected page so the client reads the new title on the next click.
-    write(player, PREFERENCE, { version: 1, campaign: campaign.id, chapter: view.chapter.id, page: view.page.id });
-    forget(player.id);
-    player.sendMessage(ui("chest_page_ready"));
+    populate(view);
   }
 }
 
@@ -257,8 +254,7 @@ export function trackQuestBooks() {
         view = { ...selectPage(player), entity, player, container: inventory(entity), slots: [], open: false };
         views.set(id, view);
         if (view.campaign && view.container) {
-          const layout = layouts[view.campaign.id][view.chapter.id][view.page.id];
-          entity.nameTag = chestTitles[layout.token];
+          entity.nameTag = chestTitle;
           populate(view);
         }
       } catch (error) {

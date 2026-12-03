@@ -28,25 +28,23 @@ it("exports the native chest route and rejects a swapped fixed container slot", 
   const ui = JSON.parse(new TextDecoder().decode(files.get(path)));
   const route = built.pages.find(page => page.pageId === "route")!;
   const pageKey = `tzgq_page_${route.layoutId}`;
-  const page = ui[pageKey].controls[0].tzgq_data.controls[0].content;
+  const container = ui.tzgq_quest_book.controls[0].tzgq_data;
+  expect(container.size).toEqual(["100% - 16px", "100% - 16px"]);
+  const controls = Object.assign({}, ...container.controls);
+  const page = controls[pageKey];
   const routes = ui.small_chest_screen.modifications[0].value;
-  const match = routes.find((entry: { $screen_content: string }) => entry.$screen_content === `chest.${pageKey}`);
-  expect(match.requires).toMatch(/^\(\$new_container_title = '(?:§[0-9a-fr])+'\)$/);
-  const controls = Object.assign({}, ...page.controls);
-  expect(controls.sidebar.size[1]).toBe(controls.shell.size[1]);
-  expect(controls.shell.offset[0]).toBeLessThan(controls.sidebar.size[0]);
+  expect(routes).toHaveLength(1);
+  expect(routes[0].requires).toMatch(/^\(\$new_container_title = '(?:§[0-9a-fr])+'\)$/);
+  expect(controls.shell.size).toEqual(["75%", "100%"]);
+  expect(controls.sidebar.size).toEqual(["25% + 8px", "100%"]);
   expect(controls.canvas_shade).toMatchObject({ alpha: 0.8, texture: "textures/tzgq/chest_panel_shade" });
   expect(controls.sidebar_shade.alpha).toBe(controls.canvas_shade.alpha);
   expect(files.has("Quests_RP/textures/tzgq/chest_panel_shade.json")).toBe(true);
-  const wide = built.pages.find(page => page.pageId === "layout_demo")!;
-  const wideContent = ui[`tzgq_page_${wide.layoutId}`].controls[0].tzgq_data.controls[0].content;
-  const wideControls = Object.assign({}, ...wideContent.controls);
-  expect(wideControls.shell.offset[0] / wideContent.size[0]).toBeCloseTo(0.25, 2);
-  const firstFooter = route.placed.find(({ kind }) => kind === "next")!;
-  expect(controls[`action_${firstFooter.index}`].offset[0]).toBe(controls.graph.offset[0]);
-  expect(page.bindings).toBeUndefined();
+  expect(page.collection_index).toBe(0);
+  expect(page.bindings.at(-1).source_property_name).toContain(`page:${route.layoutId}`);
   expect(JSON.stringify(page)).not.toContain('"factory"');
-  const first = page.controls.find((group: Record<string, unknown>) => group.action_0).action_0;
+  const first = page.controls.find((group: Record<string, unknown>) => group.sidebar_content)
+    .sidebar_content.controls.find((group: Record<string, unknown>) => group.action_0).action_0;
   first.controls.find((group: Record<string, unknown>) => group.press).press.collection_index = 2;
   files.set(path, new TextEncoder().encode(JSON.stringify(ui)));
   const required = [...files.keys()].filter(name => name.startsWith("Quests_RP/textures/tzgq/") && name.endsWith(".png"))
