@@ -1,3 +1,5 @@
+import shellSlices from "../../public/template/Quests_RP/textures/tzgq/start_shell.json";
+import sidebarSlices from "../../public/template/Quests_RP/textures/tzgq/start_sidebar.json";
 import { CANVAS_X, CANVAS_Y } from "../editor/geometry";
 import { resolveForeground } from "../skin/vanilla-icons";
 import type { BuiltPage } from "./layout";
@@ -59,15 +61,22 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
 }
 
 function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>): UiControl {
-  const { width, height, sidebarH } = page.screen;
+  const { width, height } = page.screen;
   const full: [number, number] = [width, height];
-  const centerTitle = label(page.chapterTitleKey, [CANVAS_X, 5], [page.width - 20, 14], true);
-  const sidebarTitle = label("tzgq.ui.chapters", [4, 5], [76, 14], true);
+  const [frameLeft, frameTop, frameRight, frameBottom] = shellSlices.nineslice_size;
+  const [sidebarLeft, , , sidebarBottom] = sidebarSlices.nineslice_size;
+  const split = CANVAS_X - frameLeft;
+  const canvasSize: [number, number] = [width - split, height];
+  const shade = "textures/tzgq/chest_panel_shade";
+  const centerTitle = label(page.chapterTitleKey, [CANVAS_X, 5], [page.width, 14], true);
+  const sidebarTitle = label("tzgq.ui.chapters", [sidebarLeft, 5], [split - sidebarLeft, 14], true);
   return {
     type: "panel", size: full,
     controls: [
-      { shell: image("textures/tzgq/start_shell", [0, 0], full) },
-      { sidebar: image("textures/tzgq/start_sidebar", [0, 0], [84, CANVAS_Y + sidebarH + 8], 1) },
+      { sidebar_shade: { ...image(shade, [sidebarLeft, frameTop], [split - sidebarLeft, height - frameTop - sidebarBottom]), alpha: 0.8 } },
+      { canvas_shade: { ...image(shade, [CANVAS_X, frameTop], [width - CANVAS_X - frameRight, height - frameTop - frameBottom]), alpha: 0.8 } },
+      { sidebar: image("textures/tzgq/start_sidebar", [0, 0], [CANVAS_X, height], 1) },
+      { shell: image("textures/tzgq/start_shell", [split, 0], canvasSize, 1) },
       { campaign: label(page.campaignTitleKey, [9, CANVAS_Y + 4], [70, 18]) },
       { title: { ...centerTitle, color: [0.137, 0.137, 0.137] } },
       { chapters: { ...sidebarTitle, color: [0.137, 0.137, 0.137] } },
@@ -113,7 +122,7 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, uploaded
     controls.push({ caption: label(page.chapterTitles[action.id!] ?? "", [19, 4], [54, 13]) });
   } else {
     controls.push({ background: { ...image("textures/tzgq/start_hover", [0, 0], size, 2), alpha: 0.2 } });
-    controls.push({ caption: label(`tzgq.ui.${kind}`, [3, 4], [40, 13], true) });
+    controls.push({ caption: label(kind === "claim_all" ? "tzgq.ui.claim_all_short" : `tzgq.ui.${kind}`, [3, 4], [40, 13], true) });
   }
   controls.push({ press: {
     ...box([0, 0], size, 5), type: "button", collection_index: slot, bindings: [details],

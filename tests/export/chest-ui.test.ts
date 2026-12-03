@@ -31,6 +31,11 @@ it("exports the native chest route and rejects a swapped fixed container slot", 
   const routes = ui.small_chest_screen.modifications[0].value;
   const match = routes.find((entry: { $screen_content: string }) => entry.$screen_content === `chest.${pageKey}`);
   expect(match.requires).toMatch(/^\(\$new_container_title = '(?:§[0-9a-fr])+'\)$/);
+  const controls = Object.assign({}, ...page.controls);
+  expect(controls.sidebar.size[1]).toBe(controls.shell.size[1]);
+  expect(controls.shell.offset[0]).toBeLessThan(controls.sidebar.size[0]);
+  expect(controls.canvas_shade).toMatchObject({ alpha: 0.8, texture: "textures/tzgq/chest_panel_shade" });
+  expect(controls.sidebar_shade.alpha).toBe(controls.canvas_shade.alpha);
   expect(page.bindings).toBeUndefined();
   expect(JSON.stringify(page)).not.toContain('"factory"');
   const first = page.controls.find((group: Record<string, unknown>) => group.action_0).action_0;

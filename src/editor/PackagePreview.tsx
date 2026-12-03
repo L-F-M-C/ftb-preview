@@ -149,6 +149,7 @@ export function PackagePreview({ reference }: { reference: string | null }) {
             }}>
             {drawChildren(control, rect, {
               artifact, slots, page, text, act, reference,
+              shadeAlpha: control.controls?.find(group => group.canvas_shade)?.canvas_shade.alpha ?? 0,
             })}
             {activeDetail && <div className="native-detail-preview">
               <button onClick={() => setDetail(null)} aria-label={text("tzgq.ui.close")}>×</button>
@@ -207,6 +208,7 @@ type Scene = {
   act: (slot: Slot) => void;
   text: (key: string) => string;
   reference: string | null;
+  shadeAlpha: number;
 };
 
 function drawChildren(control: UiControl, parent: Rect, scene: Scene, slot?: Slot): ReactNode {
@@ -252,7 +254,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
       color: control.color && `rgb(${control.color.map((channel) => channel * 255).join(" ")})`,
       textAlign: control.text_alignment === "center" ? "center" : undefined,
       overflow: control.clips_children ? "hidden" : undefined, ...(name === "graph" && scene.reference ?
-      { backgroundImage: `url("${scene.reference}")`, backgroundSize: "cover", backgroundPosition: "center" } : {}) }}>
+      { backgroundImage: `linear-gradient(rgb(0 0 0 / ${scene.shadeAlpha}), rgb(0 0 0 / ${scene.shadeAlpha})), url("${scene.reference}")`, backgroundSize: "cover", backgroundPosition: "center" } : {}) }}>
     {texture ? <UiTexture texture={texture} width={rect.width} height={rect.height} tiled={control.tiled} /> :
       fallback && <img src={fallback} width={rect.width} height={rect.height} alt="" />}
     {control.type === "label" && <span title={label}>{label}</span>}
