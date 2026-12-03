@@ -41,7 +41,10 @@ export function selfCheck(files: Map<string, Uint8Array>, requiredPng: string[])
     if (JSON.stringify(bp.header?.min_engine_version) !== JSON.stringify([1, 26, 0])) errors.push("最低引擎版本被改掉了");
   }
   const entityPath = "Quests_BP/entities/quest_book_view.json";
-  const entity = readJson(files, entityPath, errors)?.["minecraft:entity"]?.description;
+  const entityFile = readJson(files, entityPath, errors) as {
+    "minecraft:entity"?: { description?: { identifier?: string; is_summonable?: boolean; is_spawnable?: boolean } };
+  } | undefined;
+  const entity = entityFile?.["minecraft:entity"]?.description;
   if (entity?.identifier !== "tzgq:quest_book_view" || entity.is_summonable !== true || entity.is_spawnable !== false) {
     errors.push(`${entityPath}：任务书实体必须允许脚本召唤，且不能生成刷怪蛋`);
   }
