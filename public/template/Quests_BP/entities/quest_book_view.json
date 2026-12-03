@@ -4,7 +4,7 @@
     "description": {
       "identifier": "tzgq:quest_book_view",
       "is_spawnable": false,
-      "is_summonable": false
+      "is_summonable": true
     },
     "components": {
       "minecraft:physics": {
@@ -15,6 +15,13 @@
       "minecraft:collision_box": {
         "height": 0.2,
         "width": 0.2
+      },
+      "minecraft:custom_hit_test": {
+        "hitboxes": [{ "width": 1.0, "height": 1.0, "pivot": [0, 0.3, 0] }]
+      },
+      "minecraft:nameable": {
+        "always_show": false,
+        "allow_name_tag_renaming": false
       },
       "minecraft:cannot_be_attacked": {},
       "minecraft:inventory": {

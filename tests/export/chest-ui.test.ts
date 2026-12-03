@@ -12,7 +12,9 @@ it("exports the native chest route and rejects a swapped fixed container slot", 
   });
   expect(files.has("Quests_RP/ui/server_form.json")).toBe(false);
   expect(files.has("Quests_RP/ui/tzgq/layouts.json")).toBe(false);
-  expect(files.has("Quests_BP/entities/quest_book_view.json")).toBe(true);
+  const entityPath = "Quests_BP/entities/quest_book_view.json";
+  const entity = JSON.parse(new TextDecoder().decode(files.get(entityPath)));
+  expect(entity["minecraft:entity"].description).toMatchObject({ is_summonable: true, is_spawnable: false });
   const clientEntity = "Quests_RP/entity/quest_book_view.entity.json";
   const definition = JSON.parse(new TextDecoder().decode(files.get(clientEntity)));
   expect(definition["minecraft:client_entity"].description).toEqual({
@@ -30,4 +32,7 @@ it("exports the native chest route and rejects a swapped fixed container slot", 
   const required = [...files.keys()].filter(name => name.startsWith("Quests_RP/textures/tzgq/") && name.endsWith(".png"))
     .map(name => name.slice("Quests_RP/".length));
   expect(selfCheck(files, required).join("\n")).toMatch(/chest_screen.json.*按钮槽 2 无效/);
+  entity["minecraft:entity"].description.is_summonable = false;
+  files.set(entityPath, new TextEncoder().encode(JSON.stringify(entity)));
+  expect(selfCheck(files, required).join("\n")).toMatch(/quest_book_view.json.*必须允许脚本召唤/);
 });

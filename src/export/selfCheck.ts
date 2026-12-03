@@ -40,6 +40,11 @@ export function selfCheck(files: Map<string, Uint8Array>, requiredPng: string[])
     if (new Set(uuids).size !== uuids.length) errors.push("manifest UUID 有重复");
     if (JSON.stringify(bp.header?.min_engine_version) !== JSON.stringify([1, 26, 0])) errors.push("最低引擎版本被改掉了");
   }
+  const entityPath = "Quests_BP/entities/quest_book_view.json";
+  const entity = readJson(files, entityPath, errors)?.["minecraft:entity"]?.description;
+  if (entity?.identifier !== "tzgq:quest_book_view" || entity.is_summonable !== true || entity.is_spawnable !== false) {
+    errors.push(`${entityPath}：任务书实体必须允许脚本召唤，且不能生成刷怪蛋`);
+  }
   const layouts = readLayouts(text("Quests_BP/scripts/generated/layout.js"), errors);
   errors.push(...checkChestUi(files, layouts));
   if (files.has("Quests_RP/ui/tzgq/layouts.json")) errors.push(...checkJsonUi(files, layouts));
