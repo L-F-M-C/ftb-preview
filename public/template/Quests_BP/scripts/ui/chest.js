@@ -13,7 +13,6 @@ const BOOK = "tzgq:quest_book";
 const VIEW = "tzgq:quest_book_view";
 const BUTTON = "tzgq:quest_book_button";
 const PREFERENCE = key("book", "chest");
-const holders = new Map();
 const views = new Map();
 const paused = new Set();
 
@@ -155,20 +154,31 @@ function markOpened(player, entity) {
   }
 }
 
+function bookTarget(player) {
+  const eye = player.getHeadLocation();
+  const look = player.getViewDirection();
+  const length = Math.hypot(look.x, look.y, look.z) || 1;
+  const front = 1.1;
+  let distance = front;
+  try {
+    const hit = player.getBlockFromViewDirection({ maxDistance: front + 0.5 });
+    if (hit) {
+      const block = hit.block.location;
+      const face = hit.faceLocation ?? { x: 0.5, y: 0.5, z: 0.5 };
+      distance = Math.max(0.35, Math.min(front,
+        Math.hypot(block.x + face.x - eye.x, block.y + face.y - eye.y, block.z + face.z - eye.z) - 0.4));
+    }
+  } catch {
+    // Raycasts can cross an unloaded chunk while the player is turning.
+  }
+  const scale = distance / length;
+  return { x: eye.x + look.x * scale, y: eye.y + look.y * scale - 0.25, z: eye.z + look.z * scale };
+}
+
 export function trackQuestBooks() {
   const { entityContainerOpened, entityContainerClosed } = world.afterEvents;
-  world.afterEvents.playerHotbarSelectedSlotChange.subscribe(({ player, itemStack }) => {
-    if (itemStack?.typeId === BOOK) holders.set(player.id, player);
-    else {
-      holders.delete(player.id);
-      forget(player.id);
-    }
-  });
-  world.afterEvents.playerSpawn.subscribe(({ player }) => {
-    if (held(player)) holders.set(player.id, player);
-  });
+  const tracksContainers = Boolean(entityContainerOpened && entityContainerClosed);
   world.afterEvents.playerLeave.subscribe(({ playerId }) => {
-    holders.delete(playerId);
     paused.delete(playerId);
     forget(playerId);
   });
@@ -188,13 +198,17 @@ export function trackQuestBooks() {
       } else if (view?.entity.id === target.id && !inventory(player)?.emptySlotsCount) {
         system.run(() => player.sendMessage(ui("chest_inventory_space")));
       }
-    } else if (!entityContainerOpened) {
+    } else if (!tracksContainers) {
       system.run(() => markOpened(player, target));
     }
   });
-  entityContainerOpened?.subscribe(({ entity, openSource }) => markOpened(openSource.entity, entity));
-  entityContainerClosed?.subscribe(({ entity, closeSource }) => {
-    const player = closeSource.entity;
+  if (tracksContainers) entityContainerOpened.subscribe(({ entity, openSource }) => {
+    const owner = [...views.values()].find(view => view.entity.id === entity.id)?.player;
+    markOpened(openSource?.entity ?? owner, entity);
+  });
+  if (tracksContainers) entityContainerClosed.subscribe(({ entity, closeSource }) => {
+    const owner = [...views.values()].find(view => view.entity.id === entity.id)?.player;
+    const player = closeSource?.entity ?? owner;
     if (player?.typeId !== "minecraft:player") return;
     const view = views.get(player.id);
     if (view?.entity.id === entity.id) {
@@ -202,24 +216,22 @@ export function trackQuestBooks() {
       forget(player.id);
     }
   });
-  system.run(() => {
-    for (const player of world.getAllPlayers()) if (held(player)) holders.set(player.id, player);
-  });
   system.runInterval(() => {
-    for (const [id, player] of holders) {
+    for (const player of world.getAllPlayers()) {
+      const id = player.id;
       try {
         if (!player.isValid || !held(player)) {
-          holders.delete(id);
           forget(id);
           continue;
         }
         if (paused.has(id)) continue;
         let view = views.get(id);
-        const eye = player.getHeadLocation();
-        const direction = player.getViewDirection();
-        const position = { x: eye.x + direction.x, y: eye.y + direction.y, z: eye.z + direction.z };
+        const position = bookTarget(player);
         if (view?.entity.isValid && view.entity.dimension.id === player.dimension.id) {
-          if (!view.open || !entityContainerClosed) view.entity.teleport(position);
+          const current = view.entity.location;
+          const distance = Math.hypot(current.x - position.x, current.y - position.y, current.z - position.z);
+          const threshold = tracksContainers ? (view.open ? 2.5 : 0.05) : 0.6;
+          if (distance > threshold) view.entity.teleport(position);
           if (view.open) {
             const index = view.slots.findIndex(({ action }, slot) => {
               if (!action) return false;

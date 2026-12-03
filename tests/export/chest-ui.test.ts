@@ -17,9 +17,12 @@ it("exports the native chest route and rejects a swapped fixed container slot", 
   expect(entity["minecraft:entity"].description).toMatchObject({ is_summonable: true, is_spawnable: false });
   const clientEntity = "Quests_RP/entity/quest_book_view.entity.json";
   const definition = JSON.parse(new TextDecoder().decode(files.get(clientEntity)));
-  expect(definition["minecraft:client_entity"].description).toEqual({
-    identifier: "tzgq:quest_book_view", render_controllers: [], enable_attachables: false,
+  expect(definition["minecraft:client_entity"].description).toMatchObject({
+    identifier: "tzgq:quest_book_view", render_controllers: ["controller.render.default"], enable_attachables: false,
   });
+  expect(entity["minecraft:entity"].components["minecraft:collision_box"]).toEqual({ width: 0.5, height: 0.5 });
+  expect(files.has("Quests_RP/models/entity/quest_book_view.geo.json")).toBe(true);
+  expect(files.has("Quests_RP/textures/tzgq_entity/quest_book_view.png")).toBe(true);
   const path = "Quests_RP/ui/chest_screen.json";
   const ui = JSON.parse(new TextDecoder().decode(files.get(path)));
   const route = built.pages.find(page => page.pageId === "route")!;
