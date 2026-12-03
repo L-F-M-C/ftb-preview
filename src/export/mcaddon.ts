@@ -139,7 +139,10 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     if (!bytes) throw new Error(`缺少素材 ${source}`);
     put(`Quests_RP/textures/tzgq/${PANEL_TEXTURES[part]}.png`, bytes);
   }
-  put("Quests_RP/textures/tzgq/chest_panel_shade.png", encodePNG(Uint8Array.of(0, 0, 0, 255), 1, 1));
+  const shade = new Uint8Array(3 * 3 * 4);
+  for (let channel = 3; channel < shade.length; channel += 4) shade[channel] = 255;
+  put("Quests_RP/textures/tzgq/chest_panel_shade.png", encodePNG(shade, 3, 3));
+  putText(files, "Quests_RP/textures/tzgq/chest_panel_shade.json", '{"nineslice_size":1,"base_size":[3,3]}\n');
   for (const part of SHELL) copyTexture(input, put, `${PANEL_TEXTURES[part]}.json`);
   for (const page of built.pages) {
     const campaign = input.config.campaigns.find((entry) => entry.id === page.campaignId);

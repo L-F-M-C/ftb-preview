@@ -20,7 +20,8 @@ it("exports the native chest route and rejects a swapped fixed container slot", 
   expect(definition["minecraft:client_entity"].description).toMatchObject({
     identifier: "tzgq:quest_book_view", render_controllers: ["controller.render.default"], enable_attachables: false,
   });
-  expect(entity["minecraft:entity"].components["minecraft:collision_box"]).toEqual({ width: 0.5, height: 0.5 });
+  expect(entity["minecraft:entity"].components["minecraft:collision_box"]).toEqual({ width: 0.01, height: 0.01 });
+  expect(entity["minecraft:entity"].components["minecraft:custom_hit_test"].hitboxes[0]).toMatchObject({ width: 1, height: 1 });
   expect(files.has("Quests_RP/models/entity/quest_book_view.geo.json")).toBe(true);
   expect(files.has("Quests_RP/textures/tzgq_entity/quest_book_view.png")).toBe(true);
   const path = "Quests_RP/ui/chest_screen.json";
@@ -36,6 +37,13 @@ it("exports the native chest route and rejects a swapped fixed container slot", 
   expect(controls.shell.offset[0]).toBeLessThan(controls.sidebar.size[0]);
   expect(controls.canvas_shade).toMatchObject({ alpha: 0.8, texture: "textures/tzgq/chest_panel_shade" });
   expect(controls.sidebar_shade.alpha).toBe(controls.canvas_shade.alpha);
+  expect(files.has("Quests_RP/textures/tzgq/chest_panel_shade.json")).toBe(true);
+  const wide = built.pages.find(page => page.pageId === "layout_demo")!;
+  const wideContent = ui[`tzgq_page_${wide.layoutId}`].controls[0].tzgq_data.controls[0].content;
+  const wideControls = Object.assign({}, ...wideContent.controls);
+  expect(wideControls.shell.offset[0] / wideContent.size[0]).toBeCloseTo(0.25, 2);
+  const firstFooter = route.placed.find(({ kind }) => kind === "next")!;
+  expect(controls[`action_${firstFooter.index}`].offset[0]).toBe(controls.graph.offset[0]);
   expect(page.bindings).toBeUndefined();
   expect(JSON.stringify(page)).not.toContain('"factory"');
   const first = page.controls.find((group: Record<string, unknown>) => group.action_0).action_0;
