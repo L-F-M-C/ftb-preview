@@ -1,0 +1,33 @@
+import { expect, it } from "vitest";
+import { buildPackFiles } from "../../src/export/mcaddon";
+import { selfCheck } from "../../src/export/selfCheck";
+import { newIdentity } from "../../src/store/progressMode";
+import { context, loadPublicFrame, loadSampleConfig, loadTemplate } from "../helpers";
+
+it("exports the native chest route and rejects a swapped fixed container slot", async () => {
+  const { lang, skin } = context();
+  const { files, built } = await buildPackFiles({
+    config: loadSampleConfig(), lang, skin, identity: newIdentity(),
+    loadFrame: loadPublicFrame, template: loadTemplate(),
+  });
+  expect(files.has("Quests_RP/ui/server_form.json")).toBe(false);
+  expect(files.has("Quests_RP/ui/tzgq/layouts.json")).toBe(false);
+  expect(files.has("Quests_BP/entities/quest_book_view.json")).toBe(true);
+  const clientEntity = "Quests_RP/entity/quest_book_view.entity.json";
+  const definition = JSON.parse(new TextDecoder().decode(files.get(clientEntity)));
+  expect(definition["minecraft:client_entity"].description).toEqual({
+    identifier: "tzgq:quest_book_view", render_controllers: [], enable_attachables: false,
+  });
+  const path = "Quests_RP/ui/chest_screen.json";
+  const ui = JSON.parse(new TextDecoder().decode(files.get(path)));
+  const route = built.pages.find(page => page.pageId === "route")!;
+  const pageKey = `tzgq_page_${route.layoutId}`;
+  const page = ui.tzgq_quest_book.controls[0].tzgq_data.controls.find((group: Record<string, unknown>) => group[pageKey])[pageKey];
+  expect(JSON.stringify(page)).not.toContain('"factory"');
+  const first = page.controls.find((group: Record<string, unknown>) => group.action_0).action_0;
+  first.controls.find((group: Record<string, unknown>) => group.press).press.collection_index = 2;
+  files.set(path, new TextEncoder().encode(JSON.stringify(ui)));
+  const required = [...files.keys()].filter(name => name.startsWith("Quests_RP/textures/tzgq/") && name.endsWith(".png"))
+    .map(name => name.slice("Quests_RP/".length));
+  expect(selfCheck(files, required).join("\n")).toMatch(/chest_screen.json.*按钮槽 2 无效/);
+});

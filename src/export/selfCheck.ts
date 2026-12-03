@@ -1,3 +1,4 @@
+import { checkChestUi } from "./checkChestUi";
 import { checkJsonUi, type LayoutIndex } from "./checkJsonUi";
 
 const TEMPLATE_UUIDS = [
@@ -40,7 +41,8 @@ export function selfCheck(files: Map<string, Uint8Array>, requiredPng: string[])
     if (JSON.stringify(bp.header?.min_engine_version) !== JSON.stringify([1, 26, 0])) errors.push("最低引擎版本被改掉了");
   }
   const layouts = readLayouts(text("Quests_BP/scripts/generated/layout.js"), errors);
-  errors.push(...checkJsonUi(files, layouts));
+  errors.push(...checkChestUi(files, layouts));
+  if (files.has("Quests_RP/ui/tzgq/layouts.json")) errors.push(...checkJsonUi(files, layouts));
   const have = new Set([...files.keys()].filter((path) => path.startsWith("Quests_RP/textures/tzgq/")));
   for (const texture of requiredPng) {
     if (!have.has(`Quests_RP/${texture}`)) errors.push(`缺少素材 ${texture}`);

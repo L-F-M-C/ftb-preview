@@ -55,7 +55,7 @@ describe("json ui", () => {
     const { files, built } = await buildPackFiles({
       config: loadSampleConfig(), lang: settings.lang, skin: settings.skin, identity: newIdentity(),
       template: loadTemplate(), loadFrame: loadPublicFrame,
-    });
+    }, true);
     const root = `tzgq_layout_${built.pages[0].layoutId}`;
     const path = "Quests_RP/ui/tzgq/layouts.json";
     const ui = JSON.parse(new TextDecoder().decode(files.get(path)));

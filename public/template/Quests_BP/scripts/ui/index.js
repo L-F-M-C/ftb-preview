@@ -1,6 +1,5 @@
 import { campaigns } from "../config/index.js";
-import { dependencyState } from "./graph.js";
-import { detailToken, layouts } from "../generated/layout.js";
+import { layouts } from "../generated/layout.js";
 import { conditionState, key, read, recordFor, scopeFor, stateFor, write } from "../progress/store.js";
 import { inspect, submit } from "../conditions/index.js";
 import { claim } from "../rewards/index.js";
@@ -10,24 +9,17 @@ const button = (kind, id, label, icon) => ({ action: { kind, id }, label, icon }
 const controls = id => button(id, undefined, ui(id));
 const amount = entry => String(entry.count ?? entry.amount ?? 1);
 const icon = id => "textures/tzgq/" + id;
-const slotTag = index => "~" + String(index).padStart(5, "0") + "~";
-const taggedSlots = entries => entries.map((entry, index) => ({
-  ...entry,
-  label: { rawtext: [{ text: slotTag(index) }, ...(entry.label.rawtext ?? [entry.label])] },
-}));
-
-function questButton(quest, state, skinned) {
-  const artwork = skinned ? `start_frame_${quest.shape ?? "normal"}_${state}` : quest.icon + "_" + state;
-  return button("quest", quest.id, lines([tr(quest.titleKey), ui(state)]), icon(artwork));
+function questButton(quest, state) {
+  return button("quest", quest.id, lines([tr(quest.titleKey), ui(state)]), icon(quest.icon + "_" + state));
 }
 
-async function detail(client, player, campaign, scope, valid, quest, skinned) {
+async function detail(client, player, campaign, scope, valid, quest) {
   inspect(player, campaign, scope, false, quest);
   while (valid()) {
     const record = recordFor(scope, quest);
     const state = stateFor(scope, campaign, quest, record);
     /** @type {import("@minecraft/server").RawMessage[]} */
-    const body = [...(skinned ? [tr(quest.titleKey)] : []), tr(quest.descriptionKey), ui(state)];
+    const body = [tr(quest.descriptionKey), ui(state)];
     const options = [];
     for (const id of quest.deps) {
       const dep = campaign.questsById.get(id);
@@ -57,7 +49,7 @@ async function detail(client, player, campaign, scope, valid, quest, skinned) {
     }
     if (state === "active") options.push(controls("inspect"));
     options.push(controls("back"));
-    const action = await client.show(skinned ? detailToken : tr(quest.titleKey), lines(body), options);
+    const action = await client.show(tr(quest.titleKey), lines(body), options);
     if (!action || !valid()) return false;
     if (action.kind === "back") return true;
     if (action.kind === "inspect") {
@@ -78,7 +70,17 @@ async function detail(client, player, campaign, scope, valid, quest, skinned) {
   return false;
 }
 
-export function open(player, listOnly = false) {
+export function openQuestDetail(player, campaign, id) {
+  const quest = campaign.questsById.get(id);
+  const scope = scopeFor(player, campaign);
+  if (!quest || !scope) return;
+  return session(player, client => detail(client, player, campaign, scope, () => {
+    const current = scopeFor(player, campaign);
+    return client.current() && current?.id === scope.id && current?.revision === scope.revision;
+  }, quest));
+}
+
+export function open(player) {
   return session(player, async client => {
     const selected = await client.show(ui("book"), ui("choose_campaign"),
       [...campaigns.values()].map(campaign => button("campaign", campaign.id, tr(campaign.titleKey))));
@@ -102,20 +104,13 @@ export function open(player, listOnly = false) {
     let chapter = campaign.chapters.find(entry => entry.id === prefs.chapter);
     let page = chapter?.pages.find(entry => entry.id === prefs.page) ?? chapter?.pages[0];
     let index = true;
-    let mode = listOnly ? "list" : prefs.mode;
     while (valid()) {
       if (index) {
         const action = await client.show(tr(campaign.titleKey), ui("choose_chapter"), [
           ...(chapter ? [button("resume", chapter.id, ui("resume"))] : []),
           ...campaign.chapters.map(entry => button("chapter", entry.id, tr(entry.titleKey), icon(entry.icon + "_active"))),
-          ...(!listOnly ? [controls(mode === "list" ? "graph" : "list")] : [])
         ]);
         if (!action || !valid()) return;
-        if (action.kind === "list" || action.kind === "graph") {
-          mode = action.kind;
-          write(player, name, { ...prefs, mode, chapter: chapter?.id, page: page?.id });
-          continue;
-        }
         if (action.kind === "chapter") {
           chapter = campaign.chapters.find(entry => entry.id === action.id);
           page = chapter.pages[0];
@@ -125,14 +120,11 @@ export function open(player, listOnly = false) {
       }
       const currentPage = chapter.pages.indexOf(page);
       const layout = layouts[campaign.id][chapter.id][page.id];
-      const skinned = mode === "graph" && layout.edges !== undefined;
-      const states = new Map();
-      const entries = layout.actions.filter(action => skinned || action.kind !== "close").map(action => {
+      const entries = layout.actions.filter(action => action.kind !== "close" && action.kind !== "list").map(action => {
         if (action.kind === "quest") {
           const quest = campaign.questsById.get(action.id);
           const state = stateFor(scope, campaign, quest);
-          states.set(quest.id, state);
-          return questButton(quest, state, skinned);
+          return questButton(quest, state);
         }
         if (action.kind === "chapter") {
           const other = campaign.chapters.find(entry => entry.id === action.id);
@@ -140,21 +132,15 @@ export function open(player, listOnly = false) {
         }
         return controls(action.kind);
       });
-      if (skinned) {
-        for (const { from, to, texture } of layout.edges) {
-          const state = dependencyState(states.get(from), states.get(to));
-          entries.push({ label: { text: "" }, icon: icon(texture + "_" + state), action: undefined });
-        }
-      }
       const heading = lines([tr(chapter.titleKey), ui("page", String(currentPage + 1), String(chapter.pages.length))]);
-      const action = await client.show(skinned ? layout.token : tr(chapter.titleKey), heading, skinned ? taggedSlots(entries) : entries);
+      const action = await client.show(tr(chapter.titleKey), heading, entries);
       if (!action || !valid()) return;
-      if (!listOnly) write(player, name, { version: 1, mode, chapter: chapter.id, page: page.id });
+      write(player, name, { version: 1, mode: "list", chapter: chapter.id, page: page.id });
       switch (action.kind) {
         case "close":
           return;
         case "quest":
-          if (!await detail(client, player, campaign, scope, valid, campaign.questsById.get(action.id), skinned)) return;
+          if (!await detail(client, player, campaign, scope, valid, campaign.questsById.get(action.id))) return;
           break;
         case "chapter":
           chapter = campaign.chapters.find(entry => entry.id === action.id);
@@ -168,10 +154,6 @@ export function open(player, listOnly = false) {
           break;
         case "back":
           index = true;
-          break;
-        case "list":
-          mode = "list";
-          if (!listOnly) write(player, name, { version: 1, mode, chapter: chapter.id, page: page.id });
           break;
         case "claim_all": {
           const confirmed = await client.show(ui("claim_all"), ui("batch_prompt"), [controls("confirm"), controls("back")]);

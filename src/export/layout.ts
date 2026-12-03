@@ -17,6 +17,8 @@ export type BuiltPage = {
   campaignId: string;
   campaignTitleKey: string;
   chapterId: string;
+  chapterTitleKey: string;
+  chapterTitles: Record<string, string>;
   pageId: string;
   layoutId: string;
   token: string;
@@ -42,6 +44,8 @@ export async function buildLayouts(config: QuestConfig): Promise<{ pages: BuiltP
             campaignId: campaign.id,
             campaignTitleKey: campaign.titleKey,
             chapterId: chapter.id,
+            chapterTitleKey: chapter.titleKey,
+            chapterTitles: Object.fromEntries(chapters.map((entry) => [entry.id, entry.titleKey])),
             pageId: page.id,
             width: page.width,
             height: page.height,

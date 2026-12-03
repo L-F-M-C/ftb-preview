@@ -8,6 +8,7 @@ import { exportGate, validate, type SkinView, type ValidateContext } from "../sc
 import { questShape, type QuestConfig, type Shape } from "../schema/quest";
 import { ACTIVE, CLAIMABLE, COMPLETE, FRAME_PREFIX, LOCKED } from "./contract";
 import { configSource } from "./configJs";
+import { buildChestUi } from "./chestUi";
 import { buildJsonUi } from "./jsonUi";
 import { buildLayouts } from "./layout";
 import { encodePNG } from "./png";
@@ -73,7 +74,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     }
   }
   const built = await buildLayouts(input.config);
-  const ui = buildJsonUi(built.pages, new Set(uploads.keys()));
+  const ui = forPreview ? buildJsonUi(built.pages, new Set(uploads.keys())) : undefined;
   const required: string[] = [];
   const put = (path: string, bytes: Uint8Array) => {
     files.set(path, bytes);
@@ -81,9 +82,14 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   };
   putText(files, "Quests_BP/scripts/config/quests_config.js", configSource(input.config));
   putText(files, "Quests_BP/scripts/generated/layout.js", built.source);
-  putText(files, "Quests_RP/ui/tzgq/layouts.json", `${JSON.stringify(ui.layouts, null, 2)}\n`);
-  putText(files, "Quests_RP/ui/server_form.json", `${JSON.stringify(ui.serverForm, null, 2)}\n`);
-  putText(files, "Quests_RP/ui/_ui_defs.json", `${JSON.stringify(ui.uiDefs, null, 2)}\n`);
+  putText(files, "Quests_RP/ui/chest_screen.json", `${JSON.stringify(buildChestUi(built.pages, new Set(uploads.keys())), null, 2)}\n`);
+  const uiDefs = { ui_defs: ["ui/chest_screen.json", ...(ui?.uiDefs.ui_defs ?? [])] };
+  putText(files, "Quests_RP/ui/_ui_defs.json", `${JSON.stringify(uiDefs, null, 2)}\n`);
+  if (ui) {
+    putText(files, "Quests_RP/ui/tzgq/layouts.json", `${JSON.stringify(ui.layouts, null, 2)}\n`);
+    putText(files, "Quests_RP/ui/server_form.json", `${JSON.stringify(ui.serverForm, null, 2)}\n`);
+
+  }
   putText(files, "Quests_RP/texts/languages.json", `${JSON.stringify(["en_US", "zh_CN"])}\n`);
   const enTemplate = decode(input.template.get("Quests_RP/texts/en_US.lang"));
   const zhTemplate = decode(input.template.get("Quests_RP/texts/zh_CN.lang"));

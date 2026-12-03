@@ -4,8 +4,8 @@ import { computeGuiLayout, type GuiScale } from "./guiLayout";
 import { edgeVisual, nodeVisual } from "./preview";
 import { buildPackFiles } from "../export/mcaddon";
 import { fetchAsset, loadTemplate } from "../export/loadTemplate";
-import { DETAIL_TOKEN, LOCKED } from "../export/contract";
-import { type UiControl, slotTag } from "../export/jsonUi";
+import { FRAME_PREFIX, LOCKED } from "../export/contract";
+import { type UiControl } from "../export/jsonUi";
 import { skinView } from "../skin/vanilla-icons";
 import { packageIconUrl } from "../skin/itemArt";
 import { parseLang, type LangPack } from "../schema/lang";
@@ -22,7 +22,7 @@ type Artifact = Awaited<ReturnType<typeof buildPackFiles>> & {
 };
 type Slot = { index: number; label: string; texture?: string; icon?: string };
 let previewTemplate: ReturnType<typeof loadTemplate> | undefined;
-const UI_FILE = "Quests_RP/ui/tzgq/layouts.json";
+const UI_FILE = "Quests_RP/ui/chest_screen.json";
 
 export function PackagePreview({ reference }: { reference: string | null }) {
   const state = useEditor();
@@ -59,7 +59,9 @@ export function PackagePreview({ reference }: { reference: string | null }) {
           template, uploads, loadFrame: fetchAsset, confirmOverLimit: true,
         }, true);
         if (canceled) return;
-        const controls = readJson<Record<string, UiControl | string>>(result.files, UI_FILE)!;
+        const chest = readJson<{ tzgq_quest_book: UiControl }>(result.files, UI_FILE)!;
+        const collection = chest.tzgq_quest_book.controls?.[0].tzgq_data;
+        const controls = Object.fromEntries(collection?.controls?.flatMap((group) => Object.entries(group)) ?? []);
         const textures = new Map<string, Texture>();
         for (const [path, bytes] of result.files) {
           if (!path.startsWith("Quests_RP/textures/") || !path.endsWith(".png")) continue;
@@ -90,23 +92,15 @@ export function PackagePreview({ reference }: { reference: string | null }) {
   let content: ReactNode = <p className="preview-message" role={error ? "alert" : "status"}>{error || "正在生成包内预览…"}</p>;
 
   if (artifact && page && campaign && chapter) {
-    const name = activeDetail ? `tzgq_${DETAIL_TOKEN.split("/").at(-1)}` : `tzgq_layout_${page.layoutId}`;
-    const control = artifact.controls[name];
+    const control = artifact.controls[`tzgq_page_${page.layoutId}`];
     const text = (key: string) => artifact.language[state.locale][key] ?? artifact.language.en_US[key] ?? key;
     const quests = new Map(campaign.quests.map((quest) => [quest.id, quest]));
-    const pageControl = artifact.controls[`tzgq_layout_${page.layoutId}`];
-    const template = isControl(pageControl) ? factoryTemplate(pageControl, artifact) : undefined;
-    const controlsByName = Object.fromEntries(template?.controls?.flatMap((group) => Object.entries(group)) ?? []);
-    const stateTexture = (texture: string | undefined, phase: string) => texture?.endsWith(`_${LOCKED}`)
-      ? `${texture.slice(0, -LOCKED.length)}${phase}` : texture;
     const slots: Slot[] = page.actions.map((action, index) => {
       const chapter = campaign.chapters.find(({ id }) => id === action.id);
       const quest = action.id ? quests.get(action.id) : undefined;
       if (action.kind === "quest" && quest) {
-        const node = controlsByName[`tzgq_action_${index}`]?.controls?.find((group) => group.tzgq_node_content)?.tzgq_node_content;
-        const frame = node?.controls?.find((group) => group.tzgq_frame)?.tzgq_frame;
         return { index, label: text(quest.titleKey), icon: quest.icon,
-          texture: stateTexture(frame?.texture, nodeVisual(state.preview, quest.deps)) };
+          texture: `textures/tzgq/${FRAME_PREFIX}${page.placed[index].shape}_${nodeVisual(state.preview, quest.deps)}` };
       }
       if (action.kind === "chapter" && chapter) {
         return { index, label: text(chapter.titleKey), icon: chapter.icon };
@@ -117,7 +111,8 @@ export function PackagePreview({ reference }: { reference: string | null }) {
       const from = quests.get(edge.from);
       const to = quests.get(edge.to);
       if (!from || !to) continue;
-      slots.push({ index: page.actions.length + index, label: "", texture: stateTexture(controlsByName[`tzgq_edge_${index}`]?.texture, edgeVisual(state.preview, from.deps, to.deps)) });
+      slots.push({ index: page.actions.length + index, label: "",
+        texture: `textures/tzgq/${edge.texture}_${edgeVisual(state.preview, from.deps, to.deps) ?? LOCKED}` });
     }
     const act = (slot: Slot) => {
       const action = page.actions[slot.index];
@@ -153,9 +148,12 @@ export function PackagePreview({ reference }: { reference: string | null }) {
               transform: `scale(${gui.scale})`,
             }}>
             {drawChildren(control, rect, {
-              artifact, slots, page, text, act, reference, heading: text(chapter.titleKey),
-              detail: activeDetail ? { title: text(activeDetail.titleKey), description: text(activeDetail.descriptionKey), close: () => setDetail(null) } : undefined,
+              artifact, slots, page, text, act, reference,
             })}
+            {activeDetail && <div className="native-detail-preview">
+              <button onClick={() => setDetail(null)} aria-label={text("tzgq.ui.close")}>×</button>
+              <strong>{text(activeDetail.titleKey)}</strong><p>{text(activeDetail.descriptionKey)}</p>
+            </div>}
           </div>
         </div>
       </div>;
@@ -208,83 +206,55 @@ type Scene = {
   page: Artifact["built"]["pages"][number];
   act: (slot: Slot) => void;
   text: (key: string) => string;
-  heading: string;
   reference: string | null;
-  detail?: { title: string; description: string; close: () => void };
 };
-
-function factoryTemplate(control: UiControl, artifact: Artifact): UiControl | undefined {
-  const children = control.controls?.flatMap((group) => Object.values(group)) ?? [];
-  for (const entry of [control, ...children]) {
-    const name = entry.factory?.control_ids.button.split(".").at(-1);
-    const value = name ? artifact.controls[name] : undefined;
-    if (isControl(value)) return value;
-  }
-}
 
 function drawChildren(control: UiControl, parent: Rect, scene: Scene, slot?: Slot): ReactNode {
   const children = control.controls?.flatMap((group) => Object.entries(group)) ?? [];
-  if (control.factory) {
-    const factory = factoryTemplate(control, scene.artifact);
-    if (!factory) return null;
-    // Flatten one visible branch per factory instance. Each instance receives
-    // the original ActionForm slot binding, just as it does in the pack.
-    return scene.slots.map((entry) => {
-      const visible = (factory.controls ?? []).filter((group) => Object.values(group).some((value) =>
-        value.bindings?.some((binding) => binding.target_property_name === "#visible" &&
-          binding.source_property_name?.endsWith(`= '${slotTag(entry.index)}')`))));
-      return drawControl(`instance_${entry.index}`, { ...factory, controls: visible }, parent, scene, entry);
-    });
-  }
   return children.map(([name, value]) => drawControl(name, value, parent, scene, slot));
 }
 
-function drawControl(key: string, control: UiControl, parent: Rect, scene: Scene, slot?: Slot): ReactNode {
-  const [name, reference] = key.split("@");
+const cssNames: Record<string, string> = {
+  sidebar: "tzgq-sidebar", campaign: "tzgq-campaign", graph: "tzgq-canvas",
+  title: "tzgq-title", selected: "tzgq-chapter-selected", frame: "tzgq-frame",
+};
+
+function drawControl(name: string, control: UiControl, parent: Rect, scene: Scene, inherited?: Slot): ReactNode {
+  const actionIndex = /^action_(\d+)$/.exec(name)?.[1];
+  const slot = typeof control.collection_index === "number" ? scene.slots[control.collection_index - 1] :
+    actionIndex === undefined ? inherited : scene.slots[Number(actionIndex)];
   const rect = controlRect({ x: 0, y: 0, width: parent.width, height: parent.height }, control);
   const style = { left: rect.x, top: rect.y, width: rect.width, height: rect.height, zIndex: control.layer ?? 0, opacity: control.alpha };
-  const className = `json-ui-control ${name.replaceAll("_", "-")}`;
+  const className = `json-ui-control ${cssNames[name] ?? name.replaceAll("_", "-")}`;
   if (rect.width <= 0 || rect.height <= 0) return null;
-  const visible = control.bindings?.find(({ target_property_name, source_control_name }) => target_property_name === "#visible" && source_control_name);
-  if (visible && slot && visible.source_property_name?.match(/^\(#texture = '(.+)'\)$/)?.[1] !== slot.texture) return null;
-
-  if (reference === "server_form.long_form_panel" && scene.detail) return <div key={key} className={className} data-ui-control={name} style={style}>
-    <button onClick={scene.detail.close} aria-label={scene.text("tzgq.ui.close")}>×</button>
-    <strong>{scene.detail.title}</strong><p>{scene.detail.description}</p>
-  </div>;
-  if (reference === "common_buttons.light_text_button" && slot) {
-    const action = scene.page.actions[slot.index];
-    const normal = typeof control.$default_button_texture === "string" ? scene.artifact.textures.get(control.$default_button_texture) : undefined;
-    const hover = typeof control.$hover_button_texture === "string" ? scene.artifact.textures.get(control.$hover_button_texture) : undefined;
-    const buttonStyle = { ...style, "--ui-hover-opacity": Number(control.$hover_button_alpha ?? 1) } as CSSProperties;
-    return <button key={key} type="button" className={`${className} json-ui-button`} data-ui-control={name} style={buttonStyle}
-      disabled={action?.kind === "claim_all"} aria-label={slot.label} onClick={() => scene.act(slot)}>
-      {normal && <span className="json-ui-button-normal" style={{ opacity: Number(control.$default_button_alpha ?? 1) }}>
-        <UiTexture texture={normal} width={rect.width} height={rect.height} /></span>}
+  const visible = control.bindings?.find(({ target_property_name }) => target_property_name === "#visible");
+  if (visible && slot && visible.source_property_name?.match(/ = '(.+)'\)$/)?.[1] !== slot.texture) return null;
+  const action = slot && scene.page.actions[slot.index];
+  if (control.type === "button" && slot) {
+    const highlight = control.controls?.[0].highlight;
+    const hover = highlight?.texture && scene.artifact.textures.get(highlight.texture);
+    const buttonStyle = { ...style, "--ui-hover-opacity": highlight?.alpha ?? 1 } as CSSProperties;
+    return <button key={name} type="button" className={`${className} json-ui-button`} data-ui-control={name}
+      style={buttonStyle} disabled={action?.kind === "claim_all"} aria-label={slot.label} onClick={() => scene.act(slot)}>
       {hover && <span className="json-ui-button-hover"><UiTexture texture={hover} width={rect.width} height={rect.height} /></span>}
     </button>;
   }
-
-  const action = slot && scene.page.actions[slot.index];
-  const root = name.startsWith("tzgq_action_");
-  const extraClass = name === "tzgq_node_content" && action?.kind === "quest" ? " package-node" : root && action?.kind === "chapter" ? " package-chapter" : "";
-  const textureBinding = control.bindings?.some(({ binding_name_override }) => binding_name_override === "#texture");
+  const extra = actionIndex !== undefined && action?.kind === "quest" ? " package-node" :
+    actionIndex !== undefined && action?.kind === "chapter" ? " package-chapter" : "";
+  const textureBinding = control.bindings?.some(({ target_property_name }) => target_property_name === "#texture");
   const textureKey = (textureBinding ? slot?.texture : undefined) ?? control.texture;
   const texture = textureKey && scene.artifact.textures.get(textureKey);
-  // Vanilla resources are provided by Minecraft rather than by the addon.
   const fallback = !texture && slot?.icon && (textureKey?.startsWith("textures/items/") || textureKey?.startsWith("textures/blocks/"))
     ? packageIconUrl(slot.icon) : undefined;
-  const label = control.text === "#caption" ? slot?.label : control.text === "#form_text" ? scene.heading :
-    control.localize && control.text ? scene.text(control.text) : control.text;
-  return <div key={key} className={className + extraClass} data-ui-control={name} data-texture={textureKey} data-slot={root ? slot?.index : undefined}
+  const label = control.localize && control.text ? scene.text(control.text) : control.text;
+  return <div key={name} className={className + extra} data-ui-control={name} data-texture={textureKey}
     style={{ ...style,
       color: control.color && `rgb(${control.color.map((channel) => channel * 255).join(" ")})`,
       textAlign: control.text_alignment === "center" ? "center" : undefined,
-      overflow: control.clips_children ? "hidden" : undefined, ...(name === "tzgq_canvas" && scene.reference ?
+      overflow: control.clips_children ? "hidden" : undefined, ...(name === "graph" && scene.reference ?
       { backgroundImage: `url("${scene.reference}")`, backgroundSize: "cover", backgroundPosition: "center" } : {}) }}>
-    {!(name === "tzgq_canvas" && scene.reference) && (texture
-      ? <UiTexture texture={texture} width={rect.width} height={rect.height} tiled={control.tiled} />
-      : fallback && <img src={fallback} width={rect.width} height={rect.height} alt="" />)}
+    {texture ? <UiTexture texture={texture} width={rect.width} height={rect.height} tiled={control.tiled} /> :
+      fallback && <img src={fallback} width={rect.width} height={rect.height} alt="" />}
     {control.type === "label" && <span title={label}>{label}</span>}
     {drawChildren(control, rect, scene, slot)}
   </div>;
