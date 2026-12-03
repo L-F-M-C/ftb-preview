@@ -1,13 +1,14 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { controlRect } from "./uiLayout";
-import { previewScale } from "./editGeometry";
-import { edgeVisual, localized, nodeVisual } from "./preview";
+import { computeGuiLayout, type GuiScale } from "./guiLayout";
+import { edgeVisual, nodeVisual } from "./preview";
 import { buildPackFiles } from "../export/mcaddon";
 import { fetchAsset, loadTemplate } from "../export/loadTemplate";
 import { DETAIL_TOKEN, LOCKED } from "../export/contract";
 import { type UiControl, slotTag } from "../export/jsonUi";
 import { skinView } from "../skin/vanilla-icons";
 import { packageIconUrl } from "../skin/itemArt";
+import { parseLang, type LangPack } from "../schema/lang";
 import { useEditor } from "../store/editorStore";
 import { newIdentity } from "../store/progressMode";
 import { pngSize, type Rect, type TextureMetadata } from "./nineSlice";
@@ -17,13 +18,11 @@ const isControl = (value: UiControl | string | undefined): value is UiControl =>
 type Artifact = Awaited<ReturnType<typeof buildPackFiles>> & {
   controls: Record<string, UiControl | string>;
   textures: Map<string, Texture>;
+  language: LangPack;
 };
 type Slot = { index: number; label: string; texture?: string; icon?: string };
 let previewTemplate: ReturnType<typeof loadTemplate> | undefined;
 const UI_FILE = "Quests_RP/ui/tzgq/layouts.json";
-
-const english = { prev: "Previous", next: "Next", back: "Back", list: "List", claim_all: "Claim all", close: "Close" };
-const chinese = { prev: "上一页", next: "下一页", back: "返回", list: "列表", claim_all: "全部领取", close: "关闭" };
 
 export function PackagePreview({ reference }: { reference: string | null }) {
   const state = useEditor();
@@ -31,6 +30,10 @@ export function PackagePreview({ reference }: { reference: string | null }) {
   const [space, setSpace] = useState({ width: 0, height: 0 });
   const [artifact, setArtifact] = useState<Artifact | null>(null);
   const [error, setError] = useState("");
+  const [resolution, setResolution] = useState({ width: 1920, height: 1080 });
+  const [preset, setPreset] = useState("1920x1080");
+  const [guiScale, setGuiScale] = useState<GuiScale>("auto");
+  const [inspect, setInspect] = useState(false);
   const [bounds, setBounds] = useState(false);
   const [detail, setDetail] = useState<string | null>(null);
   const { config, lang, skinId, iconUrls, readUploads, projectId } = state;
@@ -54,7 +57,7 @@ export function PackagePreview({ reference }: { reference: string | null }) {
         const result = await buildPackFiles({
           config, lang, skin: skinView(skinId, Object.keys(iconUrls)), identity: newIdentity(),
           template, uploads, loadFrame: fetchAsset, confirmOverLimit: true,
-        });
+        }, true);
         if (canceled) return;
         const controls = readJson<Record<string, UiControl | string>>(result.files, UI_FILE)!;
         const textures = new Map<string, Texture>();
@@ -66,7 +69,10 @@ export function PackagePreview({ reference }: { reference: string | null }) {
             url, pixels: pngSize(bytes), metadata: readJson<TextureMetadata>(result.files, path.replace(/\.png$/, ".json")),
           });
         }
-        setArtifact({ ...result, controls, textures });
+        const languageFor = (locale: keyof LangPack) => parseLang(
+          new TextDecoder().decode(result.files.get(`Quests_RP/texts/${locale}.lang`)),
+        );
+        setArtifact({ ...result, controls, textures, language: { en_US: languageFor("en_US"), zh_CN: languageFor("zh_CN") } });
       } catch (failure) {
         if (!canceled) setError(failure instanceof Error ? failure.message : String(failure));
       }
@@ -80,13 +86,13 @@ export function PackagePreview({ reference }: { reference: string | null }) {
   const campaign = config.campaigns.find(({ id }) => id === state.campaignId);
   const chapter = campaign?.chapters.find(({ id }) => id === state.chapterId);
   const activeDetail = detail && campaign?.quests.find((quest) => quest.id === detail && quest.pageId === state.pageId && quest.chapterId === state.chapterId);
+  let screenStatus: ReactNode;
   let content: ReactNode = <p className="preview-message" role={error ? "alert" : "status"}>{error || "正在生成包内预览…"}</p>;
 
   if (artifact && page && campaign && chapter) {
     const name = activeDetail ? `tzgq_${DETAIL_TOKEN.split("/").at(-1)}` : `tzgq_layout_${page.layoutId}`;
     const control = artifact.controls[name];
-    const labels = state.locale === "zh_CN" ? chinese : english;
-    const text = (key: string) => localized(lang, state.locale, key);
+    const text = (key: string) => artifact.language[state.locale][key] ?? artifact.language.en_US[key] ?? key;
     const quests = new Map(campaign.quests.map((quest) => [quest.id, quest]));
     const pageControl = artifact.controls[`tzgq_layout_${page.layoutId}`];
     const template = isControl(pageControl) ? factoryTemplate(pageControl, artifact) : undefined;
@@ -97,14 +103,15 @@ export function PackagePreview({ reference }: { reference: string | null }) {
       const chapter = campaign.chapters.find(({ id }) => id === action.id);
       const quest = action.id ? quests.get(action.id) : undefined;
       if (action.kind === "quest" && quest) {
-        const frame = controlsByName[`tzgq_action_${index}`]?.controls?.find((group) => group.tzgq_frame)?.tzgq_frame;
+        const node = controlsByName[`tzgq_action_${index}`]?.controls?.find((group) => group.tzgq_node_content)?.tzgq_node_content;
+        const frame = node?.controls?.find((group) => group.tzgq_frame)?.tzgq_frame;
         return { index, label: text(quest.titleKey), icon: quest.icon,
           texture: stateTexture(frame?.texture, nodeVisual(state.preview, quest.deps)) };
       }
       if (action.kind === "chapter" && chapter) {
         return { index, label: text(chapter.titleKey), icon: chapter.icon };
       }
-      return { index, label: labels[action.kind as keyof typeof labels] ?? action.kind };
+      return { index, label: text(`tzgq.ui.${action.kind}`) };
     });
     for (const [index, edge] of page.edges.entries()) {
       const from = quests.get(edge.from);
@@ -129,21 +136,69 @@ export function PackagePreview({ reference }: { reference: string | null }) {
     };
     if (isControl(control)) {
       const rect = controlRect({ x: 0, y: 0, width: 0, height: 0 }, control);
-      const scale = previewScale(space.width, rect.width, space.height, rect.height);
-      if (scale > 0) content = <div className="package-scaled" style={{ width: rect.width * scale, height: rect.height * scale }}>
-        <div className={`package-shell json-ui-scene ${bounds ? "show-ui-bounds" : ""}`} lang={state.locale}
-          data-package-scale={scale} style={{ width: rect.width, height: rect.height, transform: `scale(${scale})` }}>
-          {drawChildren(control, rect, {
-            artifact, slots, page, text, act, reference, heading: text(chapter.titleKey), labels,
-            detail: activeDetail ? { title: text(activeDetail.titleKey), description: text(activeDetail.descriptionKey), close: () => setDetail(null) } : undefined,
-          })}
+      const gui = computeGuiLayout(resolution, guiScale, rect);
+      const displayScale = Math.min(space.width / resolution.width, space.height / resolution.height, 1);
+      screenStatus = <output>GUI ×{gui.scale} · {Number(gui.screen.width.toFixed(2))} × {Number(gui.screen.height.toFixed(2))} GUI 单位
+        {!gui.fits && <strong role="alert"> · 当前分辨率与 GUI 缩放下该页放不下（{gui.maxScale ? `最大 ×${gui.maxScale}` : "无可用倍率"}）</strong>}
+      </output>;
+      if (displayScale > 0) content = <div className="package-scaled" style={{
+        width: resolution.width * displayScale, height: resolution.height * displayScale,
+      }}>
+        <div className="simulated-screen" style={{
+          width: resolution.width, height: resolution.height, transform: `scale(${displayScale})`,
+        }}>
+          <div className={`package-shell json-ui-scene ${bounds ? "show-ui-bounds" : ""}`} lang={state.locale}
+            data-package-scale={gui.scale} style={{
+              width: rect.width, height: rect.height, left: gui.origin.x * gui.scale, top: gui.origin.y * gui.scale,
+              transform: `scale(${gui.scale})`,
+            }}>
+            {drawChildren(control, rect, {
+              artifact, slots, page, text, act, reference, heading: text(chapter.titleKey),
+              detail: activeDetail ? { title: text(activeDetail.titleKey), description: text(activeDetail.descriptionKey), close: () => setDetail(null) } : undefined,
+            })}
+          </div>
         </div>
       </div>;
     }
   }
   return <div className="package-preview">
-    <label className="preview-boundaries"><input type="checkbox" checked={bounds} onChange={(event) => setBounds(event.target.checked)} />显示控件边界</label>
-    <div ref={viewport} className="package-viewport">{content}</div>
+    <div className="preview-boundaries simulation-controls">
+      <label><input type="checkbox" checked={bounds} onChange={(event) => setBounds(event.target.checked)} />显示控件边界</label>
+      <button type="button" aria-pressed={inspect} onClick={() => setInspect(!inspect)}>素材检视</button>
+      <label>屏幕模拟 <select value={preset} onChange={(event) => {
+        const value = event.target.value;
+        setPreset(value);
+        if (value !== "custom") {
+          const [width, height] = value.split("x").map(Number);
+          setResolution({ width, height });
+        }
+      }}>
+        <option value="1920x1080">1920×1080</option>
+        <option value="2400x1080">2400×1080 手机横屏</option>
+        <option value="1280x720">1280×720</option>
+        <option value="custom">自定义</option>
+      </select></label>
+      {preset === "custom" && (["width", "height"] as const).map((axis) => <input key={axis} type="number" min={1} max={16384}
+        aria-label={axis === "width" ? "屏幕宽度" : "屏幕高度"} value={resolution[axis]} onChange={(event) => {
+          const value = event.target.valueAsNumber;
+          if (Number.isFinite(value)) setResolution({ ...resolution, [axis]: Math.min(16384, Math.max(1, Math.round(value))) });
+        }} />)}
+      <label>GUI 缩放 <select value={guiScale} onChange={(event) => {
+        setGuiScale(event.target.value === "auto" ? "auto" : Number(event.target.value) as GuiScale);
+      }}>
+        <option value="auto">自动</option>{([1, 2, 3, 4] as const).map((value) => <option key={value}>{value}</option>)}
+      </select></label>
+      {screenStatus}
+    </div>
+    <div ref={viewport} className="package-viewport" hidden={inspect}>{content}</div>
+    {inspect && <div className="texture-inspector">
+      {artifact ? [...artifact.textures.entries()].map(([name, texture]) => <section key={name}>
+        <h3>{name}</h3>
+        <div><img src={texture.url} alt="原图" loading="lazy" /><span>{texture.pixels.join("×")}</span>
+          {texture.metadata && <UiTexture texture={texture} width={120} height={64} />}</div>
+        {texture.metadata && <code>{JSON.stringify(texture.metadata)}</code>}
+      </section>) : <p>{error || "正在读取包内素材…"}</p>}
+    </div>}
   </div>;
 }
 
@@ -154,7 +209,6 @@ type Scene = {
   act: (slot: Slot) => void;
   text: (key: string) => string;
   heading: string;
-  labels: typeof english;
   reference: string | null;
   detail?: { title: string; description: string; close: () => void };
 };
@@ -195,14 +249,15 @@ function drawControl(key: string, control: UiControl, parent: Rect, scene: Scene
   if (visible && slot && visible.source_property_name?.match(/^\(#texture = '(.+)'\)$/)?.[1] !== slot.texture) return null;
 
   if (reference === "server_form.long_form_panel" && scene.detail) return <div key={key} className={className} data-ui-control={name} style={style}>
-    <button onClick={scene.detail.close} aria-label={scene.labels.close}>×</button>
+    <button onClick={scene.detail.close} aria-label={scene.text("tzgq.ui.close")}>×</button>
     <strong>{scene.detail.title}</strong><p>{scene.detail.description}</p>
   </div>;
   if (reference === "common_buttons.light_text_button" && slot) {
     const action = scene.page.actions[slot.index];
     const normal = typeof control.$default_button_texture === "string" ? scene.artifact.textures.get(control.$default_button_texture) : undefined;
     const hover = typeof control.$hover_button_texture === "string" ? scene.artifact.textures.get(control.$hover_button_texture) : undefined;
-    return <button key={key} type="button" className={`${className} json-ui-button`} data-ui-control={name} style={style}
+    const buttonStyle = { ...style, "--ui-hover-opacity": Number(control.$hover_button_alpha ?? 1) } as CSSProperties;
+    return <button key={key} type="button" className={`${className} json-ui-button`} data-ui-control={name} style={buttonStyle}
       disabled={action?.kind === "claim_all"} aria-label={slot.label} onClick={() => scene.act(slot)}>
       {normal && <span className="json-ui-button-normal" style={{ opacity: Number(control.$default_button_alpha ?? 1) }}>
         <UiTexture texture={normal} width={rect.width} height={rect.height} /></span>}
@@ -212,7 +267,7 @@ function drawControl(key: string, control: UiControl, parent: Rect, scene: Scene
 
   const action = slot && scene.page.actions[slot.index];
   const root = name.startsWith("tzgq_action_");
-  const extraClass = root && action?.kind === "quest" ? " package-node" : root && action?.kind === "chapter" ? " package-chapter" : "";
+  const extraClass = name === "tzgq_node_content" && action?.kind === "quest" ? " package-node" : root && action?.kind === "chapter" ? " package-chapter" : "";
   const textureBinding = control.bindings?.some(({ binding_name_override }) => binding_name_override === "#texture");
   const textureKey = (textureBinding ? slot?.texture : undefined) ?? control.texture;
   const texture = textureKey && scene.artifact.textures.get(textureKey);
@@ -222,9 +277,12 @@ function drawControl(key: string, control: UiControl, parent: Rect, scene: Scene
   const label = control.text === "#caption" ? slot?.label : control.text === "#form_text" ? scene.heading :
     control.localize && control.text ? scene.text(control.text) : control.text;
   return <div key={key} className={className + extraClass} data-ui-control={name} data-texture={textureKey} data-slot={root ? slot?.index : undefined}
-    style={{ ...style, overflow: control.clips_children ? "hidden" : undefined, ...(name === "tzgq_canvas_tiles" && scene.reference ?
+    style={{ ...style,
+      color: control.color && `rgb(${control.color.map((channel) => channel * 255).join(" ")})`,
+      textAlign: control.text_alignment === "center" ? "center" : undefined,
+      overflow: control.clips_children ? "hidden" : undefined, ...(name === "tzgq_canvas" && scene.reference ?
       { backgroundImage: `url("${scene.reference}")`, backgroundSize: "cover", backgroundPosition: "center" } : {}) }}>
-    {!(name === "tzgq_canvas_tiles" && scene.reference) && (texture
+    {!(name === "tzgq_canvas" && scene.reference) && (texture
       ? <UiTexture texture={texture} width={rect.width} height={rect.height} tiled={control.tiled} />
       : fallback && <img src={fallback} width={rect.width} height={rect.height} alt="" />)}
     {control.type === "label" && <span title={label}>{label}</span>}

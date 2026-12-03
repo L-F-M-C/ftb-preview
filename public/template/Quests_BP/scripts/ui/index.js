@@ -78,7 +78,7 @@ async function detail(client, player, campaign, scope, valid, quest, skinned) {
   return false;
 }
 
-export function open(player) {
+export function open(player, listOnly = false) {
   return session(player, async client => {
     const selected = await client.show(ui("book"), ui("choose_campaign"),
       [...campaigns.values()].map(campaign => button("campaign", campaign.id, tr(campaign.titleKey))));
@@ -102,13 +102,13 @@ export function open(player) {
     let chapter = campaign.chapters.find(entry => entry.id === prefs.chapter);
     let page = chapter?.pages.find(entry => entry.id === prefs.page) ?? chapter?.pages[0];
     let index = true;
-    let mode = prefs.mode;
+    let mode = listOnly ? "list" : prefs.mode;
     while (valid()) {
       if (index) {
         const action = await client.show(tr(campaign.titleKey), ui("choose_chapter"), [
           ...(chapter ? [button("resume", chapter.id, ui("resume"))] : []),
           ...campaign.chapters.map(entry => button("chapter", entry.id, tr(entry.titleKey), icon(entry.icon + "_active"))),
-          controls(mode === "list" ? "graph" : "list")
+          ...(!listOnly ? [controls(mode === "list" ? "graph" : "list")] : [])
         ]);
         if (!action || !valid()) return;
         if (action.kind === "list" || action.kind === "graph") {
@@ -149,7 +149,7 @@ export function open(player) {
       const heading = lines([tr(chapter.titleKey), ui("page", String(currentPage + 1), String(chapter.pages.length))]);
       const action = await client.show(skinned ? layout.token : tr(chapter.titleKey), heading, skinned ? taggedSlots(entries) : entries);
       if (!action || !valid()) return;
-      write(player, name, { version: 1, mode, chapter: chapter.id, page: page.id });
+      if (!listOnly) write(player, name, { version: 1, mode, chapter: chapter.id, page: page.id });
       switch (action.kind) {
         case "close":
           return;
@@ -171,7 +171,7 @@ export function open(player) {
           break;
         case "list":
           mode = "list";
-          write(player, name, { version: 1, mode, chapter: chapter.id, page: page.id });
+          if (!listOnly) write(player, name, { version: 1, mode, chapter: chapter.id, page: page.id });
           break;
         case "claim_all": {
           const confirmed = await client.show(ui("claim_all"), ui("batch_prompt"), [controls("confirm"), controls("back")]);

@@ -1,4 +1,4 @@
-# ftb-preview — TZGQ 任务图编辑器测试站
+# TZGQ 任务图编辑器
 
 在浏览器里编辑基岩版图形任务，并导出 `Quests_BP` / `Quests_RP` 附加包。不实现游戏运行时。模板脚本来自 Sample 发布里的 Graph Quests 包，放在 `public/template/`。
 
@@ -10,7 +10,7 @@ npm run dev
 
 响应式布局可以用 `npm run build` 后执行 `npm run test:browser` 验证。测试默认使用 `/usr/bin/chromium`，也可用 `CHROMIUM_PATH` 指定 Chromium 路径。
 
-GitHub Pages 由 `.github/workflows/pages.yml` 构建 Vite `dist` 再发布。站点地址带仓库名，生产构建的 `base` 是 `/ftb-preview/`。仓库设置里 Pages 的 Source 需要是 GitHub Actions，不能再从 `main` 根目录直接发源码。
+GitHub Pages 由 `.github/workflows/pages.yml` 构建 Vite `dist` 再发布。站点地址带仓库名，生产构建的 `base` 是 `/FTB-Bedrock-Inspired/`。仓库设置里 Pages 的 Source 需要是 GitHub Actions，不能再从 `main` 根目录直接发源码。
 
 ## 素材
 

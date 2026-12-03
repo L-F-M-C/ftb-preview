@@ -1,3 +1,4 @@
+import { firstSafeCenter } from "./editor/safeArea";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Modal } from "./ui/Modal";
 import JSZip from "jszip";
@@ -211,7 +212,7 @@ function Center() {
   const issues = useIssues();
   const [reference, setReference] = useState<string | null>(null);
   const [generator, setGenerator] = useState(false);
-  const [row, setRow] = useState({ count: 5, x: 20, y: 20 });
+  const [row, setRow] = useState({ count: 5, ...firstSafeCenter });
   const [error, setError] = useState("");
   useEffect(() => () => { if (reference) URL.revokeObjectURL(reference); }, [reference]);
   const marked = issues.some((issue) => (issue.code === "budget.nodes" || issue.code === "budget.edges") && issue.loc?.pageId === state.pageId);

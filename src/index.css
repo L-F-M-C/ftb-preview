@@ -282,6 +282,7 @@ svg image {
 }
 
 .canvas-content:has(.quest-book) {
+  position: relative;
   container-type: size;
   background: #101720;
 }
@@ -878,10 +879,6 @@ dialog.modal-root[open] {
   color: #232629;
 }
 
-.tzgq-sidebar {
-  background: #161a21;
-}
-
 .tzgq-detail-content {
   overflow: auto;
   pointer-events: auto;
@@ -911,7 +908,7 @@ dialog.modal-root[open] {
 
 .json-ui-button:hover .json-ui-button-hover,
 .json-ui-button:focus-visible .json-ui-button-hover {
-  opacity: 0.7;
+  opacity: var(--ui-hover-opacity);
 }
 
 .json-ui-texture,
@@ -1052,4 +1049,63 @@ dialog.modal-root[open] {
   .canvas-col:has(.package-viewport) {
     flex: 1;
   }
+}
+
+.simulation-controls {
+  flex-wrap: wrap;
+}
+
+.simulation-controls input[type="number"] {
+  width: 7ch;
+}
+
+.simulation-controls output strong {
+  color: #f4c95d;
+}
+
+.simulated-screen {
+  position: absolute;
+  transform-origin: top left;
+  background: #14181c;
+  overflow: hidden;
+}
+
+.package-viewport[hidden] {
+  display: none;
+}
+
+.texture-inspector {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0.8rem;
+}
+
+.texture-inspector section > div {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.texture-inspector img {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.quest-safe-boundary {
+  fill: none;
+  stroke: #a0afc6;
+  stroke-dasharray: 4 4;
+  pointer-events: none;
+}
+
+.canvas-content:has(.quest-book) .quest-book {
+  position: static;
+}
+
+.canvas-content:has(.quest-book) .quest-map {
+  position: absolute;
+  inset: 10px;
 }

@@ -1,3 +1,4 @@
+import { firstSafeCenter } from "../editor/safeArea";
 import { create } from "zustand";
 import { boxesOverlap } from "../editor/geometry";
 import { arrangePoints, canPlace, chainPoints, pastePoints, WIDE_PAGE } from "../editor/editGeometry";
@@ -172,7 +173,7 @@ export const useEditor = create<EditorState>((set, get) => {
       const occupied = pageQuests(state);
       const parent = occupied.find((quest) => quest.id === after);
       if (!page || (after && !parent) || !Number.isSafeInteger(count) || count < 1 || count > 100) return false;
-      const points = chainPoints(parent ?? at ?? { x: 20, y: 20 }, count, axis, !!parent);
+      const points = chainPoints(parent ?? at ?? firstSafeCenter, count, axis, !!parent);
       if (!canPlace(points, occupied, page)) return false;
       const used = new Set(currentQuests(state.config, state.campaignId).map((quest) => quest.id));
       const lang = { en_US: { ...state.lang.en_US }, zh_CN: { ...state.lang.zh_CN } };

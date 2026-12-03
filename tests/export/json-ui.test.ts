@@ -5,7 +5,7 @@ import { buildLayouts } from "../../src/export/layout";
 import { newIdentity } from "../../src/store/progressMode";
 import { buildPackFiles } from "../../src/export/mcaddon";
 import { selfCheck } from "../../src/export/selfCheck";
-import { context, loadPublicFrame, loadSampleConfig, loadTemplate } from "../helpers";
+import { context, loadPublicFrame, loadSampleConfig, loadTemplate, minimal } from "../helpers";
 
 describe("json ui", () => {
   it("binds each factory instance to one slot and keeps edges under frames", async () => {
@@ -26,9 +26,28 @@ describe("json ui", () => {
     expect(JSON.stringify(ui)).not.toContain('"collection_index"');
     const edge = items.controls!.find((group) => group.tzgq_edge_0)!.tzgq_edge_0;
     const ready = items.controls!.find((group) => group.tzgq_action_2)!.tzgq_action_2;
-    const frame = ready.controls!.find((group) => group.tzgq_frame)!.tzgq_frame;
+    expect(ready.clips_children).toBe(true);
+    const node = ready.controls![0].tzgq_node_content;
+    const frame = node.controls!.find((group) => group.tzgq_frame)!.tzgq_frame;
+    expect(panel.controls!.find((group) => group.tzgq_canvas)!.tzgq_canvas.texture).toBeUndefined();
+    expect(JSON.stringify(panel)).not.toContain("quests_background");
     expect(edge.layer!).toBeLessThan(ready.layer! + frame.layer!);
     expect(JSON.stringify(ready.controls)).toContain(`${FRAME_PREFIX}normal_${CLAIMABLE}`);
+  });
+
+  it("clips overflow in the preview artifact but rejects exporting the unsafe page", async () => {
+    const config = minimal();
+    config.campaigns[0].quests[0].x = 10;
+    const settings = context();
+    const input = { config, lang: settings.lang, skin: settings.skin, identity: newIdentity(),
+      template: loadTemplate(), loadFrame: loadPublicFrame };
+    await expect(buildPackFiles(input)).rejects.toThrow(/ready.*安全区/);
+    const { built, files } = await buildPackFiles(input, true);
+    const layouts = JSON.parse(new TextDecoder().decode(files.get("Quests_RP/ui/tzgq/layouts.json")));
+    const rows = layouts[`tzgq_items_${built.pages[0].layoutId}`].controls;
+    const clipping = rows.find((group: Record<string, UiControl>) => group.tzgq_action_1).tzgq_action_1;
+    expect(clipping).toMatchObject({ clips_children: true, size: [220, 220] });
+    expect(clipping.controls[0].tzgq_node_content.offset[0]).toBe(-7);
   });
 
   it("blocks an undefined control, a circular control, legacy slots and invalid nine-slice metadata", async () => {

@@ -165,7 +165,8 @@ export function checkJsonUi(files: Map<string, Uint8Array>, layouts: LayoutIndex
           errors.push(`${at} / ${key}：槽位 ${index} 与 layout.js 不一一对应`);
           continue;
         }
-        if (action && !matching[0][1].controls?.some((entry) => Object.values(entry).some((control) =>
+        const actionContent = matching[0][1].controls?.find((entry) => entry.tzgq_node_content)?.tzgq_node_content ?? matching[0][1];
+        if (action && !actionContent.controls?.some((entry) => Object.values(entry).some((control) =>
           control.$pressed_button_name === "button.form_button_click" &&
           control.bindings?.some((binding) => binding.binding_type === "collection_details" && binding.binding_collection_name === "form_buttons")))) {
           errors.push(`${at} / ${key}：按钮没有 form_buttons 的点击绑定`);

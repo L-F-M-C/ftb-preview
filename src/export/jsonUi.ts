@@ -1,8 +1,6 @@
 import { CANVAS_X, CANVAS_Y } from "../editor/geometry";
 import { resolveForeground } from "../skin/vanilla-icons";
 import { CLAIMABLE, COMPLETE, DETAIL_TOKEN, FRAME_PREFIX, LOCKED } from "./contract";
-import { resolveStateIcon } from "../skin/frames";
-import { ACTIVE } from "./contract";
 import type { BuiltPage } from "./layout";
 
 export type UiControl = {
@@ -16,6 +14,7 @@ export type UiControl = {
   localize?: boolean;
   tiled?: boolean;
   alpha?: number;
+  color?: [number, number, number];
   layer?: number;
   controls?: Record<string, UiControl>[];
   bindings?: UiBinding[];
@@ -73,15 +72,15 @@ function pagePanel(page: BuiltPage, items: string): UiControl {
     type: "panel", size,
     controls: [
       { tzgq_background: image("textures/tzgq/start_shell", [0, 0], size, 0) },
-      { tzgq_title: { ...box([CANVAS_X, 4], [page.width, 18], 1), type: "label", text: "#form_text",
+      { tzgq_title: { ...box([CANVAS_X, 4], [page.width, 18], 1), type: "label", text: "#form_text", color: [0.137, 0.137, 0.137], text_alignment: "center",
         bindings: [{ binding_name: "#form_text" }] } },
-      { tzgq_sidebar: { ...box([3, CANVAS_Y], [sidebarWidth, page.screen.sidebarH], 0), type: "panel", clips_children: true, controls: [
-        { tzgq_sidebar_surface: { ...image("textures/tzgq/start_sidebar", [0, 0], ["100%", "100%"], 0), alpha: 0.27 } },
-        { tzgq_campaign: { ...box([3, 2], ["100% - 6px", 19], 1), type: "label", localize: true, text: page.campaignTitleKey } },
+      { tzgq_sidebar: { ...box([0, 0], [sidebarWidth + 3, CANVAS_Y + page.screen.sidebarH + 8], 0), type: "panel", clips_children: true, controls: [
+        { tzgq_sidebar_surface: { ...image("textures/tzgq/start_sidebar", [0, 0], ["100%", "100%"], 0) } },
+        { tzgq_campaign: { ...box([10, CANVAS_Y + 4], ["100% - 14px", 19], 1), type: "label", localize: true, text: page.campaignTitleKey } },
       ] } },
-      { tzgq_canvas: { ...image("textures/tzgq/start_canvas", [CANVAS_X, CANVAS_Y], [page.width, page.height], 0), clips_children: true, controls: [
-        { tzgq_canvas_tiles: { ...image("textures/tzgq/quests_background", [1, 1], ["100% - 2px", "100% - 2px"], 1), tiled: true, alpha: 0.84 } },
-      ] } },
+      { tzgq_sidebar_title: { ...box([3, 4], [sidebarWidth, 18], 1), type: "label",
+        localize: true, text: "tzgq.ui.chapters", color: [0.137, 0.137, 0.137], text_alignment: "center" } },
+      { tzgq_canvas: { ...box([CANVAS_X, CANVAS_Y], [page.width, page.height], 0), type: "panel", clips_children: true } },
       { tzgq_slots: {
         ...box([0, 0], size, 2), type: "collection_panel",
         collection_name: "form_buttons",
@@ -103,7 +102,16 @@ function pageItems(page: BuiltPage, uploadedIcons: ReadonlySet<string>): UiContr
           bindings: [...textureBinding, ...slotBindings(page.actions.length + index)],
         },
       })),
-      ...page.placed.map((action) => ({ [`tzgq_action_${action.index}`]: actionControl(action, uploadedIcons, page.chapterId) })),
+      ...page.placed.map((action) => {
+        const button = actionControl(action, uploadedIcons, page.chapterId);
+        const control = action.kind === "quest" ? {
+          ...box([CANVAS_X, CANVAS_Y], [page.width, page.height], 2), type: "panel", clips_children: true,
+          bindings: button.bindings,
+          controls: [{ tzgq_node_content: { ...button, bindings: undefined,
+            offset: [action.offset[0] - CANVAS_X, action.offset[1] - CANVAS_Y] } satisfies UiControl }],
+        } : button;
+        return { [`tzgq_action_${action.index}`]: control };
+      }),
     ],
   };
 }
@@ -133,20 +141,19 @@ function actionControl(action: BuiltPage["placed"][number], uploadedIcons: Reado
       } });
     }
   } else if (close) {
-    controls.push({ tzgq_close_glyph: image("textures/tzgq/start_close", [0, 0], [16, 16], 2) });
+    controls.push({ tzgq_close_glyph: image("textures/tzgq/start_close", [6, 6], [5, 5], 2) });
   } else {
     if (chapter) {
       const icon = action.icon ?? "book";
-      const texture = icon.includes(":") ? resolveForeground(icon, uploadedIcons.has(icon)).texture
-        : `textures/tzgq/${resolveStateIcon(icon, ACTIVE).name.slice(0, -4)}`;
+      const texture = resolveForeground(icon, uploadedIcons.has(icon)).texture;
       if (action.id === chapterId) controls.push({ tzgq_chapter_selected: {
-        ...image("textures/tzgq/start_hover", [0, 0], ["100%", "100%"], 2), alpha: 0.6,
+        ...image("textures/tzgq/start_hover", [0, 0], ["100%", "100%"], 2), alpha: 0.2,
       } });
-      controls.push({ tzgq_chapter_icon: image(texture, [2, 4], [12, 12], 3) });
+      controls.push({ tzgq_chapter_icon: image(texture, [5, 4], [12, 12], 3) });
     }
     controls.push({ tzgq_caption: {
-      ...box(chapter ? [16, 4] : [3, 4], [action.size[0] - (chapter ? 19 : 6), 13], 3), type: "label",
-      text: "#caption", bindings: [collection("#form_button_text"), {
+      ...box(chapter ? [20, 4] : [3, 4], [action.size[0] - (chapter ? 25 : 6), 13], 3), type: "label",
+      text: "#caption", text_alignment: chapter ? "left" : "center", bindings: [collection("#form_button_text"), {
         binding_type: "view", source_property_name: `(#form_button_text - ${slotPrefix})`, target_property_name: "#caption",
       }],
     } });
@@ -156,9 +163,10 @@ function actionControl(action: BuiltPage["placed"][number], uploadedIcons: Reado
     $pressed_button_name: "button.form_button_click",
     $button_type_panel: "common.empty_panel",
     $button_text: "",
-    $default_button_alpha: quest || close ? 0 : 0.35,
+    $default_button_alpha: quest || close || chapter ? 0 : 0.35,
     $default_button_texture: "textures/tzgq/start_hover",
     $hover_button_texture: "textures/tzgq/start_hover",
+    $hover_button_alpha: chapter ? 0.2 : 0.7,
     bindings: [{ binding_type: "collection_details", binding_collection_name: "form_buttons" }],
   } });
   return { ...box(action.offset, action.size, quest ? 2 : 3), type: "panel", bindings: slotBindings(action.index), controls };
@@ -183,6 +191,7 @@ function serverForm(pages: BuiltPage[], tokens: string[]) {
     {
       "long_form@common_dialogs.main_panel_no_buttons": {
         $title_panel: "common_dialogs.standard_title_label",
+        $title_size: ["100% - 14px", 10],
         size: [225, 200],
         $text_name: "#title_text",
         $title_text_binding_type: "none",

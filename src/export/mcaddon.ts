@@ -40,7 +40,7 @@ export async function buildPack(input: PackInput): Promise<PackResult> {
   return { bytes: await zipBytes(files), ignoredWarnings, overLimit };
 }
 
-export async function buildPackFiles(input: PackInput) {
+export async function buildPackFiles(input: PackInput, forPreview = false) {
   const uploads = new Map([...(input.uploads ?? [])].filter(([id, bytes]) => isUploadIconId(id) && isPng(bytes)));
   const iconsForValidation = new Set([...input.skin.icons, ...uploads.keys()]);
   const context = {
@@ -49,7 +49,7 @@ export async function buildPackFiles(input: PackInput) {
     progressModeLocked: input.progressModeLocked,
     lockedModes: input.lockedModes,
   } satisfies ValidateContext;
-  const issues = validate(input.config, context);
+  const issues = validate(input.config, context).filter((issue) => !forPreview || issue.code !== "layout.margin");
   const gate = exportGate(issues, input.confirmOverLimit === true);
   if (!gate.ok) {
     const detail = gate.reason === "confirm"
@@ -132,11 +132,6 @@ export async function buildPackFiles(input: PackInput) {
     put(`Quests_RP/textures/tzgq/${PANEL_TEXTURES[part]}.png`, bytes);
   }
   for (const part of SHELL) copyTexture(input, put, `${PANEL_TEXTURES[part]}.json`);
-  copyTexture(input, put, "quests_background.png");
-  const book = input.template.get("Quests_RP/textures/tzgq/start_quest_book.png");
-  if (book) put("Quests_RP/textures/tzgq/quest_book.png", book);
-  else throw new Error("模板缺少任务书图标");
-
   for (const page of built.pages) {
     const campaign = input.config.campaigns.find((entry) => entry.id === page.campaignId);
     const quests = campaign?.quests.filter((quest) => quest.chapterId === page.chapterId && quest.pageId === page.pageId) ?? [];
@@ -221,7 +216,7 @@ function itemTexture() {
   return {
     resource_pack_name: "tzgq",
     texture_name: "atlas.items",
-    texture_data: { tzgq_quest_book: { textures: "textures/tzgq/quest_book" } },
+    texture_data: { tzgq_quest_book: { textures: "textures/items/book_written" } },
   };
 }
 

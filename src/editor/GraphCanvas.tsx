@@ -1,5 +1,6 @@
 import { edgePolyline } from "./edgeGeometry";
 import { useEffect, useRef, useState } from "react";
+import { pageSafeArea } from "./safeArea";
 import { questShape } from "../schema/quest";
 import { NodeArtwork } from "./NodeArtwork";
 import { NODE_HALF, NODE_SIZE, screenToWorld, viewCamera, zoomAt } from "./geometry";
@@ -28,6 +29,8 @@ export function GraphCanvas() {
   const iconUrls = useEditor((state) => state.iconUrls);
   const viewport = useRef<HTMLDivElement>(null);
   const space = useRef(false);
+  const touches = useRef(new Map<number, { x: number; y: number }>());
+  const pinching = useRef(false);
   const drag = useRef<{ kind: "pan" | "node" | "link" | "point" | "marquee"; id?: string; index?: number; point?: number; px: number; py: number; ox: number; oy: number } | null>(null);
   const [spaceDown, setSpaceDown] = useState(false);
   const [draftNode, setDraftNode] = useState<{ id: string; x: number; y: number } | null>(null);
@@ -111,6 +114,20 @@ export function GraphCanvas() {
       tabIndex={0}
       aria-label="任务画布"
       style={{ cursor: spaceDown ? "grab" : "default", touchAction: "none" }}
+      onPointerDownCapture={(event) => {
+        if (event.pointerType !== "touch") return;
+        touches.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+        if (touches.current.size < 2) return;
+        event.stopPropagation();
+        event.currentTarget.setPointerCapture(event.pointerId);
+        pinching.current = true;
+        drag.current = null;
+        draftNodeRef.current = null;
+        draftPointRef.current = null;
+        setDraftNode(null);
+        setDraftPoint(null);
+        setMarquee(null);
+      }}
       onPointerDown={(event) => {
         if (event.button === 1 || space.current || event.ctrlKey || event.metaKey) {
           drag.current = { kind: "pan", px: event.clientX, py: event.clientY, ox: pan.x, oy: pan.y };
@@ -122,6 +139,26 @@ export function GraphCanvas() {
         }
       }}
       onPointerMove={(event) => {
+        if (event.pointerType === "touch" && touches.current.has(event.pointerId)) {
+          const [a, b] = touches.current.values();
+          touches.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+          if (pinching.current) {
+            const [nextA, nextB] = touches.current.values();
+            if (!b || !nextB) return;
+            const previousDistance = Math.hypot(a.x - b.x, a.y - b.y);
+            if (!previousDistance) return;
+            const rect = event.currentTarget.getBoundingClientRect();
+            const live = useEditor.getState();
+            const nextZoom = Math.max(0.25, Math.min(12, live.zoom * Math.hypot(nextA.x - nextB.x, nextA.y - nextB.y) / previousDistance));
+            const framed = zoomAt(rect.width, rect.height, page.width, page.height, live.zoom, live.pan,
+              (a.x + b.x) / 2 - rect.left, (a.y + b.y) / 2 - rect.top, nextZoom);
+            setZoom(framed.zoom, {
+              x: framed.pan.x + (nextA.x + nextB.x - a.x - b.x) / 2,
+              y: framed.pan.y + (nextA.y + nextB.y - a.y - b.y) / 2,
+            });
+            return;
+          }
+        }
         const current = drag.current;
         if (!current) return;
         if (current.kind === "pan") setZoom(zoom, { x: current.ox + event.clientX - current.px, y: current.oy + event.clientY - current.py });
@@ -144,6 +181,11 @@ export function GraphCanvas() {
         }
       }}
       onPointerUp={(event) => {
+        touches.current.delete(event.pointerId);
+        if (pinching.current) {
+          if (!touches.current.size) pinching.current = false;
+          return;
+        }
         const current = drag.current;
         if (current?.kind === "marquee") {
           const moved = Math.hypot(event.clientX - current.px, event.clientY - current.py) >= 4;
@@ -166,7 +208,9 @@ export function GraphCanvas() {
         setDraftPoint(null);
         drag.current = null;
       }}
-      onPointerCancel={() => {
+      onPointerCancel={(event) => {
+        touches.current.delete(event.pointerId);
+        if (!touches.current.size) pinching.current = false;
         drag.current = null;
         draftNodeRef.current = null;
         draftPointRef.current = null;
@@ -183,6 +227,7 @@ export function GraphCanvas() {
       <svg width="100%" height="100%" viewBox={`0 0 ${stageW} ${stageH}`} className="quest-map-svg">
         <g transform={`translate(${camera.originX} ${camera.originY}) scale(${camera.scale})`}>
           <rect className="quest-page-boundary" width={page.width} height={page.height} vectorEffect="non-scaling-stroke" />
+          <rect className="quest-safe-boundary" {...pageSafeArea(page)} vectorEffect="non-scaling-stroke" />
           {edges.map((edge, index) => {
             const waypoints = edge.waypoints?.map((point, pointIndex) =>
               draftPoint?.index === index && draftPoint.point === pointIndex ? draftPoint : point);
@@ -206,6 +251,7 @@ export function GraphCanvas() {
                   strokeLinejoin="miter"
                   strokeLinecap="square"
                   onPointerDown={(event) => {
+                    if (space.current || event.button === 1) return;
                     event.stopPropagation();
                     select({ kind: "edge", index });
                   }}
@@ -223,6 +269,7 @@ export function GraphCanvas() {
                     r={3}
                     fill="#fafaf9"
                     onPointerDown={(event) => {
+                      if (space.current || event.button === 1) return;
                       event.stopPropagation();
                       viewport.current?.setPointerCapture(event.pointerId);
                       drag.current = { kind: "point", index, point: pointIndex, px: event.clientX, py: event.clientY, ox: point.x, oy: point.y };

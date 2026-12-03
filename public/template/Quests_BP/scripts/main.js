@@ -23,7 +23,7 @@ function forPlayer(player, operation) {
 system.beforeEvents.startup.subscribe(({ itemComponentRegistry, customCommandRegistry }) => {
   itemComponentRegistry.registerCustomComponent("tzgq:open_book", {
     onUse: ({ source }) => system.run(() => {
-      if (source.isValid && source.typeId === "minecraft:player") void open(source);
+      if (source.isValid && source.typeId === "minecraft:player") void open(source, source.isSneaking);
     })
   });
   customCommandRegistry.registerCommand({
@@ -34,7 +34,7 @@ system.beforeEvents.startup.subscribe(({ itemComponentRegistry, customCommandReg
     if (origin.sourceType !== CustomCommandSource.Entity || player?.typeId !== "minecraft:player") {
       return { status: CustomCommandStatus.Failure };
     }
-    system.run(() => { if (player.isValid) void open(player); });
+    system.run(() => { if (player.isValid) void open(player, player.isSneaking); });
     return { status: CustomCommandStatus.Success };
   });
   customCommandRegistry.registerEnum("tzgq:team_operation", ["create", "join", "remove"]);

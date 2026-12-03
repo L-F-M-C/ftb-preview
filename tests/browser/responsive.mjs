@@ -4,12 +4,12 @@ import JSZip from "jszip";
 import { chromium } from "playwright-core";
 import { preview } from "vite";
 
-const server = await preview({ base: "/ftb-preview/", preview: { host: "127.0.0.1", port: 0 } });
+const server = await preview({ base: "/FTB-Bedrock-Inspired/", preview: { host: "127.0.0.1", port: 0 } });
 try {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium" });
   try {
     const { port } = server.httpServer.address();
-    const url = `http://127.0.0.1:${port}/ftb-preview/`;
+    const url = `http://127.0.0.1:${port}/FTB-Bedrock-Inspired/`;
     const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     mobile.setDefaultTimeout(8000);
     mobile.on("pageerror", (error) => console.error(error));
@@ -47,6 +47,26 @@ try {
     await mobile.getByRole("dialog", { name: "导入备份" }).waitFor();
     await mobile.touchscreen.tap(5, 5);
     await mobile.getByRole("dialog", { name: "导入备份" }).waitFor({ state: "hidden" });
+
+    const stage = mobile.locator(".quest-map-stage");
+    const pinchBounds = await stage.boundingBox();
+    const gesture = await mobile.context().newCDPSession(mobile);
+    const midX = pinchBounds.x + pinchBounds.width / 2;
+    const midY = pinchBounds.y + pinchBounds.height / 2;
+    const fingers = (radius, shift) => [
+      { x: midX + shift - radius, y: midY, id: 1 },
+      { x: midX + shift + radius, y: midY, id: 2 },
+    ];
+    const world = stage.locator(".quest-map-svg > g");
+    const beforePinch = await world.getAttribute("transform");
+    await gesture.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: fingers(35, 0) });
+    await gesture.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: fingers(62, 20) });
+    await gesture.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    assert.notEqual(await world.getAttribute("transform"), beforePinch);
+    assert.equal(await node.getAttribute("transform"), worldPosition);
+    await stage.focus();
+    await mobile.keyboard.press("0");
+    assert.equal(await world.getAttribute("transform"), beforePinch);
 
     const openExport = () => mobile.getByRole("button", { name: "导出附加包" }).tap();
     await openExport();
@@ -117,10 +137,12 @@ try {
       const { width, height, x, y } = book.getBoundingClientRect();
       const parent = book.parentElement.getBoundingClientRect();
       const stage = book.querySelector(".quest-map-stage").getBoundingClientRect();
-      return Math.abs(height - width * h / w) <= 1 &&
+      const page = book.querySelector(".quest-page-boundary").getBoundingClientRect();
+      return Math.abs(height - width * h / w) <= 1 && Math.abs(page.height - page.width * h / w) <= 1 &&
         Math.abs(x + width / 2 - parent.x - parent.width / 2) <= 1 &&
         Math.abs(y + height / 2 - parent.y - parent.height / 2) <= 1 &&
-        Math.abs(stage.y - y) <= 1;
+        Math.abs(page.y + page.height / 2 - stage.y - stage.height / 2) <= 1 &&
+        Math.abs(page.x + page.width / 2 - stage.x - stage.width / 2) <= 1;
     }, { w, h });
     await assertPageRatio(158, 120);
     const readyFrame = await desktop.locator('[data-quest="ready"] .node-frame').getAttribute("href");
@@ -176,8 +198,8 @@ try {
       const shell = document.querySelector(".package-shell");
       const viewport = shell.closest(".package-viewport").getBoundingClientRect();
       const bounds = shell.getBoundingClientRect();
-      return Number(shell.dataset.packageScale) < 1 &&
-        Math.abs(bounds.width - viewport.width) <= 1 && bounds.height <= viewport.height + 1 &&
+      return Number.isInteger(Number(shell.dataset.packageScale)) &&
+        bounds.width <= viewport.width + 1 && bounds.height <= viewport.height + 1 &&
         Math.abs(bounds.y + bounds.height / 2 - viewport.y - viewport.height / 2) <= 1;
     });
     await desktop.setViewportSize({ width: 1440, height: 900 });
@@ -187,9 +209,19 @@ try {
     const sidebar = shell.locator(".tzgq-sidebar");
     assert.equal(await sidebar.locator(".tzgq-sidebar-surface").getAttribute("data-texture"), "textures/tzgq/start_sidebar");
     assert.equal(await shell.locator(".tzgq-canvas").evaluate((item) => getComputedStyle(item).overflow), "hidden");
-    const tile = shell.locator(".tzgq-canvas-tiles pattern");
-    assert.equal(await tile.getAttribute("width"), "16");
-    assert.equal(await tile.getAttribute("height"), "16");
+    assert.equal(await shell.locator("[data-ui-control=tzgq_canvas_tiles]").count(), 0);
+    assert.equal(await shell.locator(".tzgq-action-2").evaluate((item) => getComputedStyle(item).overflow), "hidden");
+    await desktop.getByLabel("GUI 缩放").selectOption("2");
+    assert.equal(await shell.getAttribute("data-package-scale"), "2");
+    await desktop.getByLabel("屏幕模拟").selectOption("2400x1080");
+    await desktop.getByLabel("GUI 缩放").selectOption("3");
+    assert.match(await desktop.locator(".simulation-controls output").textContent(), /800 × 360/);
+    await desktop.getByLabel("屏幕模拟").selectOption("1280x720");
+    assert.match(await desktop.locator(".simulation-controls output").textContent(), /放不下/);
+    await desktop.getByLabel("屏幕模拟").selectOption("1920x1080");
+    await desktop.getByRole("button", { name: "素材检视" }).click();
+    await desktop.locator(".texture-inspector section", { hasText: "start_sidebar" }).locator(".json-ui-texture").waitFor();
+    await desktop.getByRole("button", { name: "素材检视" }).click();
     await desktop.getByRole("combobox", { name: "预览语言" }).selectOption("en_US");
     if (process.env.SCREENSHOT_DIR) {
       await shell.screenshot({ path: `${process.env.SCREENSHOT_DIR}/layout-demo-package.png` });
