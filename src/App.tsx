@@ -7,6 +7,7 @@ import { GraphCanvas } from "./editor/GraphCanvas";
 import { localized, nodeVisual } from "./editor/preview";
 import { ACTIVE, CLAIMABLE, COMPLETE, LOCKED, UNLOCK_WARNING, type QuestState } from "./export/contract";
 import { buildPack } from "./export/mcaddon";
+import { loadTemplate, fetchAsset } from "./export/loadTemplate";
 import { exportGate, validate, type Issue } from "./schema/validate";
 import { questDepMode, questShape, type Condition, type Quest } from "./schema/quest";
 import { editorIconChoices, shownIcon } from "./skin/itemArt";
@@ -14,7 +15,6 @@ import { skinView } from "./skin/vanilla-icons";
 import { isUploadIconId } from "./skin/uploads";
 import { useEditor } from "./store/editorStore";
 import { newIdentity } from "./store/progressMode";
-import { publicUrl } from "./publicUrl";
 
 const PREVIEW: { id: "derived" | QuestState; label: string }[] = [
   { id: "derived", label: "按依赖" },
@@ -301,16 +301,13 @@ function ListPreview() {
 }
 
 function QuestBook() {
-  const locale = useEditor((state) => state.locale);
   const config = useEditor((state) => state.config);
   const campaignId = useEditor((state) => state.campaignId);
   const chapterId = useEditor((state) => state.chapterId);
   const pageId = useEditor((state) => state.pageId);
-  const lang = useEditor((state) => state.lang);
   const campaign = config.campaigns.find((entry) => entry.id === campaignId);
   const chapter = campaign?.chapters.find((entry) => entry.id === chapterId);
   const page = chapter?.pages.find((entry) => entry.id === pageId);
-  const title = chapter ? localized(lang, locale, chapter.titleKey) : "";
   return (
     <div
       className="quest-book"
@@ -318,10 +315,6 @@ function QuestBook() {
       data-page-height={page?.height}
       style={{ "--page-ratio": page ? `${page.width} / ${page.height}` : undefined, "--page-aspect": page ? page.width / page.height : 1 } as CSSProperties}
     >
-      <div className="quest-book-heading quest-map-title">
-        <span>{title}</span>
-        <img alt="" src={publicUrl("skin/quests/close_panel.png")} width={14} height={14} />
-      </div>
       <section className="quest-map">
         <GraphCanvas />
       </section>
@@ -896,19 +889,6 @@ async function runExport(name: string, versionText: string, confirmOverLimit: bo
   } finally {
     setBusy(false);
   }
-}
-
-async function loadTemplate() {
-  const response = await fetch(publicUrl("template/manifest.json"));
-  if (!response.ok) throw new Error("无法读取模板清单");
-  const list = await response.json() as string[];
-  return new Map(await Promise.all(list.map(async (file) => [file, await fetchAsset(`template/${file}`)] as const)));
-}
-
-async function fetchAsset(path: string): Promise<Uint8Array<ArrayBuffer>> {
-  const response = await fetch(publicUrl(path));
-  if (!response.ok) throw new Error(`无法读取素材 ${path}（HTTP ${response.status}）`);
-  return new Uint8Array(await response.arrayBuffer());
 }
 
 async function importZip(file: File | undefined, importBlobs: (files: { logicalId: string; blob: Blob }[]) => Promise<void>) {

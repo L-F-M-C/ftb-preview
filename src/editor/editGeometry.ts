@@ -13,8 +13,7 @@ export function anchorOffset(parent: Point & { width: number; height: number }, 
 }
 
 export function previewScale(availableWidth: number, width: number, availableHeight: number, height: number): number {
-  const fit = Math.min(availableWidth / width, availableHeight / height);
-  return fit >= 1 ? Math.floor(fit) : fit;
+  return width / height >= 2 ? availableWidth / width : Math.min(availableWidth / width, availableHeight / height);
 }
 
 export function pointsInMarquee<T extends Point>(nodes: T[], start: Point, end: Point): T[] {

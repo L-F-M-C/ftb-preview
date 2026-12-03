@@ -13,9 +13,10 @@ describe("package and editing geometry", () => {
     const ready = placed.find(({ id }) => id === "ready")!;
     expect(anchorOffset({ x: 0, y: 0, ...screen }, ready.size, ready.offset)).toEqual({ x: 105, y: 66 });
     expect(anchorOffset({ x: 0, y: 0, ...screen }, [16, 16], [0, 0], [.5, .5], [.5, .5])).toEqual({ x: 118, y: 91 });
-    expect(previewScale(390, 252, 900, 198)).toBe(1);
+    expect(previewScale(390, 252, 900, 198)).toBeCloseTo(390 / 252);
     expect(previewScale(390, 606, 900, 278)).toBeCloseTo(390 / 606);
-    expect(previewScale(800, 252, 401, 198)).toBe(2);
+    expect(previewScale(780, 606, 120, 278)).toBeCloseTo(780 / 606);
+    expect(previewScale(800, 252, 401, 198)).toBeCloseTo(401 / 198);
     expect(previewScale(800, 252, 99, 198)).toBe(.5);
   });
 

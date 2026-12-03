@@ -10,6 +10,11 @@ const button = (kind, id, label, icon) => ({ action: { kind, id }, label, icon }
 const controls = id => button(id, undefined, ui(id));
 const amount = entry => String(entry.count ?? entry.amount ?? 1);
 const icon = id => "textures/tzgq/" + id;
+const slotTag = index => "~" + String(index).padStart(5, "0") + "~";
+const taggedSlots = entries => entries.map((entry, index) => ({
+  ...entry,
+  label: { rawtext: [{ text: slotTag(index) }, ...(entry.label.rawtext ?? [entry.label])] },
+}));
 
 function questButton(quest, state, skinned) {
   const artwork = skinned ? `start_frame_${quest.shape ?? "normal"}_${state}` : quest.icon + "_" + state;
@@ -142,7 +147,7 @@ export function open(player) {
         }
       }
       const heading = lines([tr(chapter.titleKey), ui("page", String(currentPage + 1), String(chapter.pages.length))]);
-      const action = await client.show(mode === "graph" ? layout.token : tr(chapter.titleKey), heading, entries);
+      const action = await client.show(skinned ? layout.token : tr(chapter.titleKey), heading, skinned ? taggedSlots(entries) : entries);
       if (!action || !valid()) return;
       write(player, name, { version: 1, mode, chapter: chapter.id, page: page.id });
       switch (action.kind) {

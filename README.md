@@ -10,7 +10,7 @@ npm run dev
 
 响应式布局可以用 `npm run build` 后执行 `npm run test:browser` 验证。测试默认使用 `/usr/bin/chromium`，也可用 `CHROMIUM_PATH` 指定 Chromium 路径。
 
-GitHub Pages 由 `.github/workflows/pages.yml` 构建 Vite `dist` 再发布。站点地址带仓库名，生产构建的 `base` 是 `/FTB-Bedrock-Inspired/`。仓库设置里 Pages 的 Source 需要是 GitHub Actions，不能再从 `main` 根目录直接发源码。
+GitHub Pages 由 `.github/workflows/pages.yml` 构建 Vite `dist` 再发布。站点地址带仓库名，生产构建的 `base` 是 `/ftb-preview/`。仓库设置里 Pages 的 Source 需要是 GitHub Actions，不能再从 `main` 根目录直接发源码。
 
 ## 素材
 
@@ -33,7 +33,7 @@ GitHub Pages 由 `.github/workflows/pages.yml` 构建 Vite `dist` 再发布。�
 
 ## 编辑和包内预览
 
-- 「包内预览」按可用宽高居中，空间允许时用整数倍率，较小的窗口会等比缩小。参考底图仅存在本次编辑器会话中。
+- 「包内预览」渲染与导出相同的 JSON UI 和贴图。宽页按可用宽度等比缩放，可切换「显示控件边界」。参考底图仅存在本次编辑器会话中。
 - 选中节点后，Tab 向右加后继，Shift+Tab 向下加分支。可拖节点底部的连接点建立向上或向下的分支。
 - 在空白处拖动框选，或按住 Shift 点选多个节点。属性栏提供复制、粘贴。多选后，画布工具栏的「对齐」菜单提供横向、纵向对齐及等距分布。双击连线可添加拐点。
 - 在页面属性切换尺寸预设。横向宽页或自定义较大页面仍需基岩版实机验证。

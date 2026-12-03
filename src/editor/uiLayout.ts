@@ -1,0 +1,29 @@
+import type { UiControl } from "../export/jsonUi";
+import type { Rect } from "./nineSlice";
+
+const anchors: Record<string, [number, number]> = {
+  top_left: [0, 0], top_middle: [.5, 0], top_right: [1, 0],
+  left_middle: [0, .5], center: [.5, .5], right_middle: [1, .5],
+  bottom_left: [0, 1], bottom_middle: [.5, 1], bottom_right: [1, 1],
+};
+
+function dimension(value: number | string, available: number) {
+  if (typeof value === "number") return value;
+  const match = /^(-?[\d.]+)%(?:\s*([+-])\s*([\d.]+)px)?$/.exec(value);
+  if (!match) throw new Error(`不支持的 JSON UI 尺寸：${value}`);
+  return available * Number(match[1]) / 100 + Number(match[3] ?? 0) * (match[2] === "-" ? -1 : 1);
+}
+
+export function controlRect(parent: Rect, control: UiControl): Rect {
+  const [w, h] = control.size ?? ["100%", "100%"];
+  const width = dimension(w, parent.width);
+  const height = dimension(h, parent.height);
+  const from = anchors[control.anchor_from ?? "center"] ?? anchors.center;
+  const to = anchors[control.anchor_to ?? "center"] ?? anchors.center;
+  const [x, y] = control.offset ?? [0, 0];
+  return {
+    x: parent.x + parent.width * from[0] - width * to[0] + x,
+    y: parent.y + parent.height * from[1] - height * to[1] + y,
+    width, height,
+  };
+}

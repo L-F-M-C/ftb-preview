@@ -275,7 +275,7 @@ svg image {
 .quest-book {
   position: relative;
   flex: none;
-  width: min(calc(100cqw - 20px), calc((100cqh - 48px) * var(--page-aspect, 1)));
+  width: min(calc(100cqw - 20px), calc((100cqh - 20px) * var(--page-aspect, 1)));
   aspect-ratio: var(--page-ratio, 1);
   margin: auto;
   color: var(--text);
@@ -284,25 +284,6 @@ svg image {
 .canvas-content:has(.quest-book) {
   container-type: size;
   background: #101720;
-}
-
-.quest-book-heading {
-  position: absolute;
-  inset: -23px 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 22px;
-  background: #c6c6c6;
-  color: #161616;
-  font-size: 14px;
-  pointer-events: none;
-}
-
-.quest-map-title img {
-  position: absolute;
-  right: 10px;
-  image-rendering: pixelated;
 }
 
 .quest-map {
@@ -549,17 +530,11 @@ dialog.modal-root[open] {
 
   .canvas-content:has(.quest-book) {
     container-type: normal;
-    padding: 26px 8px 8px;
+    padding: 8px;
   }
 
   .quest-book {
     width: 100%;
-  }
-
-  .quest-book-heading {
-    right: 0;
-    left: 0;
-    border-radius: 7px 7px 0 0;
   }
 
   .quest-map,
@@ -841,17 +816,36 @@ dialog.modal-root[open] {
   margin-bottom: 8px;
 }
 
+.package-preview {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 0;
+}
+
+.preview-boundaries {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.35rem 0.65rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
 .package-viewport {
-  display: grid;
-  place-items: center;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
   width: 100%;
   min-width: 0;
   min-height: 0;
-  overflow: hidden;
+  overflow: auto;
 }
 
 .package-scaled {
   position: relative;
+  flex: none;
+  margin: auto;
   overflow: clip;
 }
 
@@ -859,117 +853,84 @@ dialog.modal-root[open] {
   position: absolute;
   isolation: isolate;
   transform-origin: top left;
-  color: #e9e9e9;
-  font-family: system-ui, sans-serif;
-  font-size: 8px;
 }
 
-.package-shell::before {
+.json-ui-scene {
+  color: #f0f2f4;
+  font: 8px system-ui, sans-serif;
+}
+
+.json-ui-control {
   position: absolute;
-  z-index: -1;
-  inset: 0;
-  border-style: solid;
-  border-width: 23px 8px 8px 7px;
-  border-image-source: inherit;
-  border-image-slice: 23 8 8 7 fill;
-  border-image-repeat: stretch;
-  image-rendering: pixelated;
-  content: "";
+  box-sizing: border-box;
+  pointer-events: none;
 }
 
-.package-shell img,
-.package-sidebar,
-.package-map {
-  image-rendering: pixelated;
-}
-
-.package-title,
-.package-side-title,
-.package-group,
-.package-sidebar,
-.package-map,
-.package-chapter,
-.package-node,
-.package-close,
-.package-footer,
-.package-info {
-  position: absolute;
-}
-
-.package-sidebar,
-.package-map {
-  background-color: #14181e;
-  background-position: center;
-}
-
-.package-sidebar {
-  border-style: solid;
-  border-image-repeat: stretch;
-}
-
-.package-sidebar::after {
-  position: absolute;
-  inset: -23px 0 -8px -8px;
-  background: #111720e8;
-  content: "";
-}
-
-.package-map {
+.json-ui-control span:not(.json-ui-button-normal, .json-ui-button-hover) {
+  display: block;
   overflow: hidden;
-  background-clip: padding-box;
-}
-
-.package-title,
-.package-side-title {
-  display: grid;
-  align-items: center;
-  overflow: hidden;
-  color: #262626;
-  font-weight: 600;
-  text-align: center;
-}
-
-.package-side-title {
-  left: 3px;
-  top: 4px;
-  width: 81px;
-  height: 18px;
-}
-
-.package-group {
-  display: flex;
-  align-items: center;
-  overflow: hidden;
-  padding-inline: 3px;
-  font-weight: 600;
-}
-
-.package-chapter {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  overflow: hidden;
-  padding: 0 2px;
-  text-align: left;
-}
-
-.package-chapter img {
-  width: 12px;
-  height: 12px;
-  flex: none;
-  object-fit: contain;
-}
-
-.package-chapter span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
-.package-chapter[aria-current="true"],
-.package-chapter:hover {
-  background: #ffffff36;
+.tzgq-title {
+  text-align: center;
+  color: #232629;
+}
+
+.tzgq-sidebar {
+  background: #161a21;
+}
+
+.tzgq-detail-content {
+  overflow: auto;
+  pointer-events: auto;
+}
+
+.tzgq-detail-content button {
+  float: right;
+}
+
+.json-ui-button {
+  pointer-events: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.json-ui-button-normal,
+.json-ui-button-hover {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.json-ui-button-hover {
+  opacity: 0;
+}
+
+.json-ui-button:hover .json-ui-button-hover,
+.json-ui-button:focus-visible .json-ui-button-hover {
+  opacity: 0.7;
+}
+
+.json-ui-texture,
+.json-ui-texture image,
+.json-ui-control img {
+  display: block;
+  image-rendering: pixelated;
+}
+
+.show-ui-bounds .json-ui-control {
+  outline: 0.5px solid #6ef3da;
+  outline-offset: -0.5px;
+}
+
+.preview-message {
+  max-width: 30rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 1rem;
 }
 
 .node-artwork {

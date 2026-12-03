@@ -36,6 +36,11 @@ export type PackInput = {
 export type PackResult = { bytes: Uint8Array; ignoredWarnings: number; overLimit: number };
 
 export async function buildPack(input: PackInput): Promise<PackResult> {
+  const { files, ignoredWarnings, overLimit } = await buildPackFiles(input);
+  return { bytes: await zipBytes(files), ignoredWarnings, overLimit };
+}
+
+export async function buildPackFiles(input: PackInput) {
   const uploads = new Map([...(input.uploads ?? [])].filter(([id, bytes]) => isUploadIconId(id) && isPng(bytes)));
   const iconsForValidation = new Set([...input.skin.icons, ...uploads.keys()]);
   const context = {
@@ -127,6 +132,7 @@ export async function buildPack(input: PackInput): Promise<PackResult> {
     put(`Quests_RP/textures/tzgq/${PANEL_TEXTURES[part]}.png`, bytes);
   }
   for (const part of SHELL) copyTexture(input, put, `${PANEL_TEXTURES[part]}.json`);
+  copyTexture(input, put, "quests_background.png");
   const book = input.template.get("Quests_RP/textures/tzgq/start_quest_book.png");
   if (book) put("Quests_RP/textures/tzgq/quest_book.png", book);
   else throw new Error("模板缺少任务书图标");
@@ -146,7 +152,7 @@ export async function buildPack(input: PackInput): Promise<PackResult> {
 
   const problems = selfCheck(files, required);
   if (problems.length) throw new Error(problems.join("\n"));
-  return { bytes: await zipBytes(files), ignoredWarnings: gate.ignored, overLimit: gate.overLimit.length };
+  return { files, built, ignoredWarnings: gate.ignored, overLimit: gate.overLimit.length };
 }
 
 function copyTexture(input: PackInput, put: (path: string, bytes: Uint8Array) => void, name: string) {

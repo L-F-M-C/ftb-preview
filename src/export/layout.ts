@@ -15,6 +15,7 @@ export type PlacedAction = Action & {
 
 export type BuiltPage = {
   campaignId: string;
+  campaignTitleKey: string;
   chapterId: string;
   pageId: string;
   layoutId: string;
@@ -24,7 +25,7 @@ export type BuiltPage = {
   actions: Action[];
   edges: { from: string; to: string; texture: string }[];
   placed: PlacedAction[];
-  screen: { width: number; height: number; footerY: number };
+  screen: { width: number; height: number; footerY: number; sidebarH: number };
 };
 
 export async function buildLayouts(config: QuestConfig): Promise<{ pages: BuiltPage[]; tree: Record<string, unknown>; source: string }> {
@@ -39,6 +40,7 @@ export async function buildLayouts(config: QuestConfig): Promise<{ pages: BuiltP
         drafts.push({
           page: {
             campaignId: campaign.id,
+            campaignTitleKey: campaign.titleKey,
             chapterId: chapter.id,
             pageId: page.id,
             width: page.width,
@@ -99,7 +101,7 @@ export async function buildLayouts(config: QuestConfig): Promise<{ pages: BuiltP
 export function pagePlacement(chapters: Chapter[], chapter: Chapter, page: Page, quests: Quest[]) {
   const actions = actionsFor([...chapters].sort((a, b) => a.order - b.order), chapter, page, quests);
   const screen = screenSize(page.width, page.height, chapters.length);
-  return { actions, screen, placed: place(actions, quests, screen) };
+  return { actions, screen, placed: place(actions, quests, chapters, screen) };
 }
 
 function actionsFor(
@@ -120,6 +122,7 @@ function actionsFor(
 function place(
   actions: Action[],
   quests: { id: string; x: number; y: number; shape?: string; icon: string }[],
+  chapters: Chapter[],
   screen: { width: number; footerY: number },
 ): PlacedAction[] {
   let chapterIndex = 0;
@@ -149,7 +152,7 @@ function place(
       offset,
       size,
       shape: quest ? questShapeSafe(quest.shape) : undefined,
-      icon: quest?.icon,
+      icon: quest?.icon ?? (action.kind === "chapter" ? chapters.find(({ id }) => id === action.id)?.icon : undefined),
     };
   });
 }

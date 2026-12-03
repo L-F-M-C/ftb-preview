@@ -126,7 +126,9 @@ try {
     const readyFrame = await desktop.locator('[data-quest="ready"] .node-frame').getAttribute("href");
     assert.match(readyFrame, /background_uncomplete_circle\.png$/);
     await desktop.getByRole("button", { name: "包内预览" }).click();
-    assert.equal(await desktop.getByRole("button", { name: "Set Out", exact: true }).locator(".node-frame").getAttribute("href"), readyFrame);
+    const readyButton = desktop.getByRole("button", { name: "Set Out", exact: true });
+    assert.equal(await readyButton.evaluate((button) => button.parentElement.querySelector(".tzgq-frame").dataset.texture),
+      "textures/tzgq/start_frame_normal_active");
     await desktop.getByRole("button", { name: "编辑", exact: true }).click();
 
     await desktop.getByRole("button", { name: "layout_demo", exact: true }).click();
@@ -158,8 +160,16 @@ try {
     await desktop.getByRole("button", { name: "包内预览" }).click();
     const shell = desktop.locator(".package-shell");
     await shell.waitFor();
-    const previewLines = await shell.locator("[data-edge]").evaluateAll((lines) => lines.map((line) => line.getAttribute("points")));
-    assert.deepEqual(previewLines, editorLines);
+    const previewEdges = shell.locator('[data-texture^="textures/tzgq/edge_"]');
+    assert.equal(await previewEdges.count(), editorLines.length);
+    const firstEdge = await previewEdges.first().evaluate(async (node) => ({
+      name: node.dataset.texture,
+      bytes: Array.from(new Uint8Array(await fetch(node.querySelector("image").getAttribute("href")).then((result) => result.arrayBuffer()))),
+    }));
+    assert.deepEqual(new Uint8Array(firstEdge.bytes), await pack.file(`Quests_RP/${firstEdge.name}.png`).async("uint8array"));
+    await desktop.getByLabel("显示控件边界").check();
+    assert.equal(await shell.locator(".tzgq-canvas").evaluate((item) => getComputedStyle(item).outlineStyle), "solid");
+    await desktop.getByLabel("显示控件边界").uncheck();
     assert.equal(await shell.locator(".package-node").count(), 23);
     await desktop.setViewportSize({ width: 390, height: 844 });
     await desktop.waitForFunction(() => {
@@ -174,18 +184,22 @@ try {
     await desktop.getByRole("combobox", { name: "预览语言" }).selectOption("zh_CN");
     const chapterNames = shell.locator(".package-chapter span");
     assert(await chapterNames.evaluateAll((items) => items.every((item) => item.scrollWidth <= item.clientWidth)));
-    const sidebar = shell.locator(".package-sidebar");
-    assert.match(await sidebar.evaluate((item) => getComputedStyle(item).borderImageSource), /chapter_view_background\.png/);
+    const sidebar = shell.locator(".tzgq-sidebar");
+    assert.equal(await sidebar.locator(".tzgq-sidebar-surface").getAttribute("data-texture"), "textures/tzgq/start_sidebar");
+    assert.equal(await shell.locator(".tzgq-canvas").evaluate((item) => getComputedStyle(item).overflow), "hidden");
+    const tile = shell.locator(".tzgq-canvas-tiles pattern");
+    assert.equal(await tile.getAttribute("width"), "16");
+    assert.equal(await tile.getAttribute("height"), "16");
     await desktop.getByRole("combobox", { name: "预览语言" }).selectOption("en_US");
     if (process.env.SCREENSHOT_DIR) {
       await shell.screenshot({ path: `${process.env.SCREENSHOT_DIR}/layout-demo-package.png` });
     }
 
-    assert.equal(await shell.locator(".package-chapter[aria-current=true]").textContent(), "Overworld Preparations");
+    assert.equal(await shell.locator(".package-chapter:has(.tzgq-chapter-selected)").textContent(), "Overworld Preparations");
     await shell.getByRole("button", { name: "Through the Portal" }).click();
-    await shell.locator(".package-chapter[aria-current=true]").filter({ hasText: "Through the Portal" }).waitFor();
+    await shell.locator(".package-chapter:has(.tzgq-chapter-selected)").filter({ hasText: "Through the Portal" }).waitFor();
     await desktop.getByRole("combobox", { name: "预览语言" }).selectOption("zh_CN");
-    await shell.locator(".package-group").filter({ hasText: "远征" }).waitFor();
+    await shell.locator(".tzgq-campaign").filter({ hasText: "远征" }).waitFor();
     await shell.getByRole("button", { name: "跨过门槛" }).click();
     await shell.getByText("完成任一准备路线后进入下界。").waitFor();
     await desktop.getByRole("button", { name: "编辑", exact: true }).click();
