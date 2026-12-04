@@ -21,7 +21,7 @@ import { pngSize, type Rect, type TextureMetadata } from "./nineSlice";
 import { UiTexture, type Texture } from "./UiTexture";
 
 const isControl = (value: UiControl | string | undefined): value is UiControl => !!value && typeof value === "object";
-type Artifact = Awaited<ReturnType<typeof buildPackFiles>> & {
+type Artifact = Pick<Awaited<ReturnType<typeof buildPackFiles>>, "built"> & {
   controls: Record<string, UiControl | string | undefined>;
   textures: Map<string, Texture>;
   language: LangPack;
@@ -30,11 +30,93 @@ type Slot = { index: number; label: string; texture?: string; icon?: string; dat
 let previewTemplate: ReturnType<typeof loadTemplate> | undefined;
 const UI_FILE = "Quests_RP/ui/chest_screen.json";
 
+type PreviewInputs = Pick<ReturnType<typeof useEditor.getState>,
+  "config" | "lang" | "skinId" | "iconUrls" | "projectId" | "readUploads">;
+
+type PreviewEntry = {
+  inputs: PreviewInputs;
+  pending: Promise<void>;
+  artifact?: Artifact;
+  urls: string[];
+};
+
+// Limit the cache to the last generated pack, including any generation still in flight.
+let lastPreview: PreviewEntry | undefined;
+
+function findPreview(inputs: PreviewInputs) {
+  const cached = lastPreview?.inputs;
+  if (cached && cached.projectId === inputs.projectId && cached.config === inputs.config &&
+      cached.lang === inputs.lang && cached.skinId === inputs.skinId && cached.iconUrls === inputs.iconUrls &&
+      cached.readUploads === inputs.readUploads) return lastPreview;
+}
+
+function cachedPreview(inputs: PreviewInputs): PreviewEntry {
+  const match = findPreview(inputs);
+  if (match) return match;
+  const previous = lastPreview;
+  if (previous) {
+    const release = () => previous.urls.forEach(URL.revokeObjectURL);
+    void previous.pending.then(release, release);
+  }
+  const urls: string[] = [];
+  const entry: PreviewEntry = {
+    inputs, urls,
+    pending: generatePreview(inputs, urls).then(artifact => {
+      entry.artifact = artifact;
+    }, error => {
+      urls.forEach(URL.revokeObjectURL);
+      urls.length = 0;
+      if (lastPreview === entry) lastPreview = undefined;
+      throw error;
+    }),
+  };
+  lastPreview = entry;
+  return entry;
+}
+
+async function generatePreview({ config, lang, skinId, iconUrls, readUploads }: PreviewInputs, urls: string[]): Promise<Artifact> {
+  previewTemplate ??= loadTemplate().catch((error: unknown) => { previewTemplate = undefined; throw error; });
+  const [template, uploads] = await Promise.all([previewTemplate, readUploads()]);
+  const result = await buildPackFiles({
+    config, lang, skin: skinView(skinId, Object.keys(iconUrls)), identity: newIdentity(),
+    template, uploads, loadFrame: fetchAsset, confirmOverLimit: true,
+  }, true);
+  const chest = expandChestTemplates(readJson<Record<string, UiControl>>(result.files, UI_FILE)!);
+  const root = chest.tzgq_quest_book.controls![0].tzgq_data;
+  const entries = root.controls ?? [];
+  const shared = entries.filter(group => !Object.keys(group).some(name => name.startsWith("tzgq_page_") || name.startsWith("tzgq_detail_")));
+  const controls = Object.fromEntries(entries.flatMap(group => Object.entries(group))
+    .filter(([name]) => name.startsWith("tzgq_page_"))
+    .map(([name, page]) => [name, { ...root, controls: [...shared, { [name]: page },
+      ...entries.filter(group => Object.keys(group)[0].startsWith(`tzgq_detail_${name.slice("tzgq_page_".length)}-`)),
+    ] }]));
+  const textures = new Map<string, Texture>([[VANILLA_TOOLTIP, {
+    url: publicUrl("skin/ui/purpleBorder.png"), pixels: [16, 16],
+    metadata: { nineslice_size: 4, base_size: [16, 16] },
+  }]]);
+  for (const [path, bytes] of result.files) {
+    if (!path.startsWith("Quests_RP/textures/") || !path.endsWith(".png")) continue;
+    const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: "image/png" }));
+    urls.push(url);
+    textures.set(path.slice("Quests_RP/".length, -4), {
+      url, pixels: pngSize(bytes), metadata: readJson<TextureMetadata>(result.files, path.replace(/\.png$/, ".json")),
+    });
+  }
+  const languageFor = (locale: keyof LangPack) => parseLang(
+    new TextDecoder().decode(result.files.get(`Quests_RP/texts/${locale}.lang`)),
+  );
+  return { built: result.built, controls, textures, language: { en_US: languageFor("en_US"), zh_CN: languageFor("zh_CN") } };
+}
+
 export function PackagePreview({ reference, simulation, setSimulation }: { reference: string | null; simulation: Simulation; setSimulation: (value: Simulation) => void }) {
   const state = useEditor();
   const viewport = useRef<HTMLDivElement>(null);
   const [space, setSpace] = useState({ width: 0, height: 0 });
-  const [artifact, setArtifact] = useState<Artifact | null>(null);
+  const [ready, setReady] = useState(() => {
+    const cached = findPreview(state);
+    return cached?.artifact ? cached : undefined;
+  });
+  const artifact = ready === findPreview(state) ? ready?.artifact : undefined;
   const [error, setError] = useState("");
   const { resolution, guiScale } = simulation;
   const defaultPreset = SCREEN_PRESETS.some(preset => preset.width === resolution.width && preset.height === resolution.height)
@@ -60,50 +142,15 @@ export function PackagePreview({ reference, simulation, setSimulation }: { refer
   }, []);
 
   useEffect(() => {
+    const entry = cachedPreview({ config, lang, skinId, iconUrls, projectId, readUploads });
     let canceled = false;
-    const urls: string[] = [];
-    setArtifact(null);
     setError("");
-    async function generate() {
-      try {
-        previewTemplate ??= loadTemplate().catch((error: unknown) => { previewTemplate = undefined; throw error; });
-        const [template, uploads] = await Promise.all([previewTemplate, readUploads()]);
-        const result = await buildPackFiles({
-          config, lang, skin: skinView(skinId, Object.keys(iconUrls)), identity: newIdentity(),
-          template, uploads, loadFrame: fetchAsset, confirmOverLimit: true,
-        }, true);
-        if (canceled) return;
-        const chest = expandChestTemplates(readJson<Record<string, UiControl>>(result.files, UI_FILE)!);
-        const root = chest.tzgq_quest_book.controls![0].tzgq_data;
-        const entries = root.controls ?? [];
-        const shared = entries.filter(group => !Object.keys(group).some(name => name.startsWith("tzgq_page_") || name.startsWith("tzgq_detail_")));
-        const controls = Object.fromEntries(entries.flatMap(group => Object.entries(group))
-          .filter(([name]) => name.startsWith("tzgq_page_"))
-          .map(([name, page]) => [name, { ...root, controls: [...shared, { [name]: page },
-            ...entries.filter(group => Object.keys(group)[0].startsWith(`tzgq_detail_${name.slice("tzgq_page_".length)}-`)),
-          ] }]));
-        const textures = new Map<string, Texture>([[VANILLA_TOOLTIP, {
-          url: publicUrl("skin/ui/purpleBorder.png"), pixels: [16, 16],
-          metadata: { nineslice_size: 4, base_size: [16, 16] },
-        }]]);
-        for (const [path, bytes] of result.files) {
-          if (!path.startsWith("Quests_RP/textures/") || !path.endsWith(".png")) continue;
-          const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: "image/png" }));
-          urls.push(url);
-          textures.set(path.slice("Quests_RP/".length, -4), {
-            url, pixels: pngSize(bytes), metadata: readJson<TextureMetadata>(result.files, path.replace(/\.png$/, ".json")),
-          });
-        }
-        const languageFor = (locale: keyof LangPack) => parseLang(
-          new TextDecoder().decode(result.files.get(`Quests_RP/texts/${locale}.lang`)),
-        );
-        setArtifact({ ...result, controls, textures, language: { en_US: languageFor("en_US"), zh_CN: languageFor("zh_CN") } });
-      } catch (failure) {
-        if (!canceled) setError(failure instanceof Error ? failure.message : String(failure));
-      }
-    }
-    void generate();
-    return () => { canceled = true; urls.forEach(URL.revokeObjectURL); };
+    void entry.pending.then(() => {
+      if (!canceled) setReady(entry);
+    }, failure => {
+      if (!canceled) setError(failure instanceof Error ? failure.message : String(failure));
+    });
+    return () => { canceled = true; };
   }, [config, lang, skinId, iconUrls, projectId, readUploads]);
 
   const page = artifact?.built.pages.find((entry) =>

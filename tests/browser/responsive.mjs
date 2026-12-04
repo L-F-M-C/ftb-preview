@@ -218,6 +218,24 @@ try {
       bytes: Array.from(new Uint8Array(await fetch(node.querySelector("image").getAttribute("href")).then((result) => result.arrayBuffer()))),
     }));
     assert.deepEqual(new Uint8Array(firstEdge.bytes), await pack.file(`Quests_RP/${firstEdge.name}.png`).async("uint8array"));
+    const textureUrl = () => previewEdges.first().locator("image").getAttribute("href");
+    const cachedTexture = await textureUrl();
+    await desktop.getByRole("button", { name: "编辑", exact: true }).click();
+    await desktop.getByRole("button", { name: "包内预览" }).click();
+    assert.equal(await textureUrl(), cachedTexture);
+
+    await desktop.getByRole("button", { name: "编辑", exact: true }).click();
+    await desktop.getByRole("button", { name: "layout_demo", exact: true }).click();
+    await heightField.fill("220");
+    await heightField.blur();
+    await desktop.getByRole("button", { name: "包内预览" }).click();
+    assert.notEqual(await textureUrl(), cachedTexture);
+    await desktop.getByRole("button", { name: "编辑", exact: true }).click();
+    await desktop.getByRole("button", { name: "layout_demo", exact: true }).click();
+    await heightField.fill("200");
+    await heightField.blur();
+    await desktop.getByRole("button", { name: "包内预览" }).click();
+    await previewEdges.first().waitFor();
     await desktop.getByLabel("显示控件边界").check();
     assert.equal(await shell.locator(".tzgq-canvas").evaluate((item) => getComputedStyle(item).outlineStyle), "solid");
     assert.equal(await shell.locator(".preview-safe-area").count(), 0);
