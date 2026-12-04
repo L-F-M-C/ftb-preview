@@ -1,5 +1,5 @@
 export const DETAIL_MARKER = "|detail:5a18e901|panel:01|";
-export const SLOTS = { data: 490, claim: 491, back: 492 };
+export const SLOTS = { data: 16, claim: 17, back: 18 };
 
 export function isPrototypeTask(view, action) {
   return view.campaign?.id === "trail" && view.chapter?.id === "start" &&

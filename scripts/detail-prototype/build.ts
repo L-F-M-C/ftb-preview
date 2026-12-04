@@ -25,10 +25,9 @@ const layout = JSON.parse(JSON.parse(generated.slice(generated.indexOf("JSON.par
 if (!layout.trail?.start?.route?.actions?.some((action: { kind: string; id: string }) => action.kind === "quest" && action.id === "ready")) {
   throw Error("Baseline must contain the built-in route/ready task");
 }
-for (const chapters of Object.values(layout) as Record<string, Record<string, { actions: unknown[]; edges: unknown[] }>>[]) {
-  for (const pages of Object.values(chapters)) for (const page of Object.values(pages)) {
-    if (page.actions.length + page.edges.length >= 490) throw Error("Prototype slots overlap graph slots");
-  }
+const prototypePage = layout.trail.start.route;
+if (prototypePage.actions.length + prototypePage.edges.length >= 16) {
+  throw Error("Prototype slots overlap its graph slots");
 }
 
 const chestUi = "Quests_RP/ui/chest_screen.json";
@@ -89,13 +88,13 @@ for (const [pack, ids] of [
 ] as const) {
   pack.header.name = "TZGQ Chest Detail Prototype";
   pack.header.uuid = ids[0];
-  pack.header.version = [1, 0, 0];
+  pack.header.version = [1, 0, 1];
   pack.modules.forEach((module: { uuid: string; version: number[] }, i: number) => {
     module.uuid = ids[i + 1];
-    module.version = [1, 0, 0];
+    module.version = [1, 0, 1];
   });
 }
-Object.assign(bp.dependencies.find((dep: { uuid?: string }) => dep.uuid === oldRpId), { uuid: rp.header.uuid, version: [1, 0, 0] });
+Object.assign(bp.dependencies.find((dep: { uuid?: string }) => dep.uuid === oldRpId), { uuid: rp.header.uuid, version: [1, 0, 1] });
 putJson(bpPath, bp);
 putJson(rpPath, rp);
 
