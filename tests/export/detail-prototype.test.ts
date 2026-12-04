@@ -22,7 +22,7 @@ it("restores intercepted graph buttons and returns without rewriting the graph",
   const clear = vi.fn();
   writeDetail(view, Stack, button);
   expect(stacks.get(0)?.nameTag).toBe("page:abc" + DETAIL_MARKER);
-  expect(stacks.get(SLOTS.data)?.nameTag).toBe("3/10|ready");
+  expect(stacks.get(SLOTS.data)?.nameTag).toBe("|progress:3/10|ready|");
   container.setItem.mockClear();
   expect(pollDetail(view, Stack, button, clear)).toBe(true);
   expect(container.setItem).not.toHaveBeenCalled();
@@ -32,7 +32,7 @@ it("restores intercepted graph buttons and returns without rewriting the graph",
   expect(stacks.get(1)?.amount).toBe(2);
   stacks.delete(SLOTS.claim);
   pollDetail(view, Stack, button, clear);
-  expect(stacks.get(SLOTS.data)?.nameTag).toBe("3/10|claimed");
+  expect(stacks.get(SLOTS.data)?.nameTag).toBe("|progress:4/10|claimed|");
   expect(stacks.has(SLOTS.claim)).toBe(false);
   container.setItem.mockClear();
   stacks.delete(SLOTS.back);

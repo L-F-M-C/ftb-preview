@@ -68,10 +68,10 @@ if (!runtime.includes(`export const DETAIL_MARKER = ${JSON.stringify(DETAIL_MARK
 put("Quests_BP/scripts/ui/detailPrototype.js", runtime);
 
 const strings = {
-  en_US: ["Prototype — Set Out", "Task goal", "Task reward", "Ready", "Claimed", "Claim (test)", "Back"],
-  zh_CN: ["原型 — 准备出发", "任务目标", "任务奖励", "可领取", "已领取", "领取（测试）", "返回"],
+  en_US: ["Prototype — Set Out", "Task goal", "Task reward", "Ready", "Claimed", "Claim (test)", "Back", "3/10", "4/10"],
+  zh_CN: ["原型 — 准备出发", "任务目标", "任务奖励", "可领取", "已领取", "领取（测试）", "返回", "3/10", "4/10"],
 };
-const labels = ["title", "goal", "reward", "ready", "claimed", "claim", "back"];
+const labels = ["title", "goal", "reward", "ready", "claimed", "claim", "back", "progress_0", "progress_1"];
 for (const [locale, localized] of Object.entries(strings)) {
   const lang = `Quests_RP/texts/${locale}.lang`;
   put(lang, text(lang) + "\n" + labels.map((label, i) => `tzgq.prototype.${label}=${localized[i]}`).join("\n") + "\n");
@@ -88,13 +88,13 @@ for (const [pack, ids] of [
 ] as const) {
   pack.header.name = "TZGQ Chest Detail Prototype";
   pack.header.uuid = ids[0];
-  pack.header.version = [1, 0, 1];
+  pack.header.version = [1, 0, 2];
   pack.modules.forEach((module: { uuid: string; version: number[] }, i: number) => {
     module.uuid = ids[i + 1];
-    module.version = [1, 0, 1];
+    module.version = [1, 0, 2];
   });
 }
-Object.assign(bp.dependencies.find((dep: { uuid?: string }) => dep.uuid === oldRpId), { uuid: rp.header.uuid, version: [1, 0, 1] });
+Object.assign(bp.dependencies.find((dep: { uuid?: string }) => dep.uuid === oldRpId), { uuid: rp.header.uuid, version: [1, 0, 2] });
 putJson(bpPath, bp);
 putJson(rpPath, rp);
 

@@ -6,9 +6,13 @@ export function isPrototypeTask(view, action) {
     view.page?.id === "route" && action.kind === "quest" && action.id === "ready";
 }
 
+function detailData(view) {
+  return view.prototypeClaimed ? "|progress:4/10|claimed|" : "|progress:3/10|ready|";
+}
+
 export function writeDetail(view, ItemStack, buttonType) {
   const data = new ItemStack(buttonType, 1);
-  data.nameTag = view.prototypeClaimed ? "3/10|claimed" : "3/10|ready";
+  data.nameTag = detailData(view);
   put(view.container, SLOTS.data, data);
   put(view.container, SLOTS.claim, view.prototypeClaimed ? undefined : new ItemStack(buttonType, 2));
   put(view.container, SLOTS.back, new ItemStack(buttonType, 2));
@@ -53,7 +57,7 @@ export function pollDetail(view, ItemStack, buttonType, clearButtons) {
   }
   const data = view.container.getItem(SLOTS.data);
   if (data?.typeId !== buttonType || data.amount !== 1 ||
-      data.nameTag !== (view.prototypeClaimed ? "3/10|claimed" : "3/10|ready")) {
+      data.nameTag !== detailData(view)) {
     if (!changed) clearButtons(view.player);
     writeDetail(view, ItemStack, buttonType);
   }

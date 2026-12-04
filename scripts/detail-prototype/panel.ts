@@ -45,11 +45,11 @@ export const detailPanel: UiControl = {
         { heading: label("tzgq.prototype.title", 12, 6, 194, [0.16, 0.16, 0.16]) },
         { goal: label("tzgq.prototype.goal", 15, 32, 110, [0.05, 0.9, 0.9]) },
         { reward: label("tzgq.prototype.reward", 125, 32, 92, [1, 0.65, 0.06]) },
-        { progress: {
-          ...fixed(20, 54, 75, 18), type: "label", text: "#text", color: [1, 1, 1], layer: 3,
-          collection_index: 16, allow_clipping: false,
-          bindings: [details, hover, view("('%.4s' * (#hover_text - '§f' - '§o' - '§r'))", "#text")],
-        } },
+        // Use the same slot-driven visibility binding as the in-game verified reward labels.
+        ...["3/10", "4/10"].map((progress, index) => ({ [`progress_${index}`]: {
+          ...label(`tzgq.prototype.progress_${index}`, 20, 54, 75, [1, 1, 1]),
+          collection_index: 16, bindings: [hover, view(has(`|progress:${progress}|`), "#visible")],
+        } })),
         { ready: {
           ...label("tzgq.prototype.ready", 125, 54, 80, [1, 1, 1]), collection_index: 16,
           bindings: [hover, view(has("|ready"), "#visible")],
