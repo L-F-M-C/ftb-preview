@@ -1123,3 +1123,16 @@ dialog.modal-root[open] {
 .native-detail-preview button {
   float: right;
 }
+
+.simulated-screen {
+  isolation: isolate;
+}
+.screenshot-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  pointer-events: none;
+}

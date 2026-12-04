@@ -223,6 +223,16 @@ try {
     await desktop.locator(".texture-inspector section", { hasText: "start_sidebar" }).locator(".json-ui-texture").waitFor();
     await desktop.getByRole("button", { name: "素材检视" }).click();
     await desktop.getByRole("combobox", { name: "预览语言" }).selectOption("en_US");
+    await desktop.getByLabel("叠图对比").check();
+    await desktop.getByLabel("游戏截图").setInputFiles({
+      name: "game.png", mimeType: "image/png", buffer: await shell.screenshot(),
+    });
+    await desktop.getByLabel("差异高亮").check();
+    await desktop.locator(".screenshot-overlay").waitFor();
+    await desktop.reload();
+    await desktop.locator(".screenshot-overlay").waitFor();
+    assert.equal(await desktop.getByLabel("差异高亮").isChecked(), true);
+    await desktop.getByLabel("叠图对比").uncheck();
     if (process.env.SCREENSHOT_DIR) {
       await shell.screenshot({ path: `${process.env.SCREENSHOT_DIR}/layout-demo-package.png` });
     }

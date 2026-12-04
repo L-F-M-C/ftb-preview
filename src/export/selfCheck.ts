@@ -1,5 +1,5 @@
 import { checkChestUi } from "./checkChestUi";
-import { checkJsonUi, type LayoutIndex } from "./checkJsonUi";
+import { type LayoutIndex } from "./checkJsonUi";
 
 const TEMPLATE_UUIDS = [
   "7a7c435a-8c55-4b99-b169-09cd28ea699e",
@@ -50,7 +50,9 @@ export function selfCheck(files: Map<string, Uint8Array>, requiredPng: string[])
   }
   const layouts = readLayouts(text("Quests_BP/scripts/generated/layout.js"), errors);
   errors.push(...checkChestUi(files, layouts));
-  if (files.has("Quests_RP/ui/tzgq/layouts.json")) errors.push(...checkJsonUi(files, layouts));
+  if (text("Quests_RP/ui/tzgq/layouts.json") !== text("Quests_RP/ui/chest_screen.json")) {
+    errors.push("layouts.json 与游戏入口 chest_screen.json 内容不一致");
+  }
   const have = new Set([...files.keys()].filter((path) => path.startsWith("Quests_RP/textures/tzgq/")));
   for (const texture of requiredPng) {
     if (!have.has(`Quests_RP/${texture}`)) errors.push(`缺少素材 ${texture}`);

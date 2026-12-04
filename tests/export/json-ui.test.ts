@@ -4,7 +4,7 @@ import { buildJsonUi, slotVisibility, type UiControl } from "../../src/export/js
 import { buildLayouts } from "../../src/export/layout";
 import { newIdentity } from "../../src/store/progressMode";
 import { buildPackFiles } from "../../src/export/mcaddon";
-import { selfCheck } from "../../src/export/selfCheck";
+import { checkJsonUi, type LayoutIndex } from "../../src/export/checkJsonUi";
 import { context, loadPublicFrame, loadSampleConfig, loadTemplate, minimal } from "../helpers";
 
 describe("json ui", () => {
@@ -44,10 +44,11 @@ describe("json ui", () => {
     await expect(buildPackFiles(input)).rejects.toThrow(/ready.*安全区/);
     const { built, files } = await buildPackFiles(input, true);
     const layouts = JSON.parse(new TextDecoder().decode(files.get("Quests_RP/ui/tzgq/layouts.json")));
-    const rows = layouts[`tzgq_items_${built.pages[0].layoutId}`].controls;
-    const clipping = rows.find((group: Record<string, UiControl>) => group.tzgq_action_1).tzgq_action_1;
-    expect(clipping).toMatchObject({ clips_children: true, size: [220, 220] });
-    expect(clipping.controls[0].tzgq_node_content.offset[0]).toBe(-7);
+    const key = `tzgq_page_${built.pages[0].layoutId}`;
+    const page = layouts.tzgq_quest_book.controls[0].tzgq_data.controls.find((group: Record<string, UiControl>) => group[key])[key];
+    const layer = page.controls.find((group: Record<string, UiControl>) => group.graph).graph.controls[0].page_layer;
+    expect(layer).toMatchObject({ clips_children: true, size: [220, 220] });
+    expect(layer.controls[0].action_1.offset[0]).toBe(-7);
   });
 
   it("blocks an undefined control, a circular control, legacy slots and invalid nine-slice metadata", async () => {
@@ -58,15 +59,16 @@ describe("json ui", () => {
     }, true);
     const root = `tzgq_layout_${built.pages[0].layoutId}`;
     const path = "Quests_RP/ui/tzgq/layouts.json";
-    const ui = JSON.parse(new TextDecoder().decode(files.get(path)));
-    ui[root].controls.push({ "broken@tzgq_ui.missing_control": { collection_index: 2 } });
-    ui[root].controls.push({ [`recursive@tzgq_ui.${root}`]: {} });
+    const legacy = buildJsonUi(built.pages);
+    const ui = legacy.layouts as Record<string, UiControl>;
+    files.set("Quests_RP/ui/_ui_defs.json", new TextEncoder().encode(JSON.stringify(legacy.uiDefs)));
+    files.set("Quests_RP/ui/server_form.json", new TextEncoder().encode(JSON.stringify(legacy.serverForm)));
+    ui[root].controls!.push({ "broken@tzgq_ui.missing_control": { collection_index: 2 } });
+    ui[root].controls!.push({ [`recursive@tzgq_ui.${root}`]: {} });
     files.set(path, new TextEncoder().encode(JSON.stringify(ui)));
     const hover = "Quests_RP/textures/tzgq/start_hover.json";
     files.set(hover, new TextEncoder().encode(JSON.stringify({ nineslice_size: 9, base_size: [16, 16] })));
-    const required = [...files.keys()].filter((name) => name.startsWith("Quests_RP/textures/tzgq/") && name.endsWith(".png"))
-      .map((name) => name.slice("Quests_RP/".length));
-    const errors = selfCheck(files, required).join("\n");
+    const errors = checkJsonUi(files, built.tree as LayoutIndex).join("\n");
     expect(errors).toContain(`${path} / tzgq_ui.${root}/broken@tzgq_ui.missing_control：未定义的控件引用`);
     expect(errors).toContain("不支持控件属性 collection_index");
     expect(errors).toContain("循环引用");

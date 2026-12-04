@@ -1,30 +1,40 @@
+import profiles from "./edgeProfiles.json";
 import { ACTIVE, COMPLETE, LOCKED, type EdgeState } from "./contract";
 import type { Point } from "../editor/geometry";
 
-export const STROKE = 4;
+export const STROKE = profiles.locked.horizontal.length;
+type RGBA = readonly [number, number, number, number];
 
-export const EDGE_COLORS: Record<EdgeState, readonly [number, number, number, number]> = {
-  [LOCKED]: [108, 108, 137, 255],
-  [ACTIVE]: [138, 138, 168, 255],
-  [COMPLETE]: [181, 181, 207, 255],
+export const EDGE_COLORS: Record<EdgeState, RGBA> = {
+  [LOCKED]: [97, 92, 110, 255],
+  [ACTIVE]: [133, 125, 154, 255],
+  [COMPLETE]: [94, 180, 102, 255],
 };
 
-export function rasterPolyline(width: number, height: number, points: Point[], color: readonly [number, number, number, number]): Uint8Array {
+export function rasterPolyline(width: number, height: number, points: Point[], state: EdgeState): Uint8Array {
   const buffer = new Uint8Array(width * height * 4);
-  const start = -Math.floor(STROKE / 2);
+  const half = Math.floor(STROKE / 2);
   for (let index = 1; index < points.length; index++) {
-    for (const point of bresenham(points[index - 1], points[index])) {
-      for (let dy = start; dy < start + STROKE; dy++) {
-        for (let dx = start; dx < start + STROKE; dx++) {
-          stamp(buffer, width, height, point.x + dx, point.y + dy, color);
-        }
+    const from = points[index - 1];
+    const to = points[index];
+    const horizontal = Math.abs(to.x - from.x) >= Math.abs(to.y - from.y);
+    const profile = profiles[state][horizontal ? "horizontal" : "vertical"];
+    for (const point of bresenham(from, to)) {
+      for (const [pixel, color] of profile.entries()) {
+        const cross = pixel - half;
+        stamp(buffer, width, height, point.x + (horizontal ? 0 : cross), point.y + (horizontal ? cross : 0), color);
+      }
+    }
+    if (index < points.length - 1) {
+      for (let y = -half; y < half; y++) for (let x = -half; x < half; x++) {
+        stamp(buffer, width, height, to.x + x, to.y + y, EDGE_COLORS[state]);
       }
     }
   }
   return buffer;
 }
 
-function stamp(buffer: Uint8Array, width: number, height: number, x: number, y: number, color: readonly [number, number, number, number]) {
+function stamp(buffer: Uint8Array, width: number, height: number, x: number, y: number, color: readonly number[]) {
   if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= width || y >= height) return;
   const offset = (y * width + x) * 4;
   buffer[offset] = color[0];

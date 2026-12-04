@@ -1,3 +1,4 @@
+import { canvasOverflows } from "../editor/canvasFit";
 import { QUEST_STATES } from "../export/contract";
 import { resolveFrame, type SkinId } from "../skin/frames";
 import { pageEdges, samePageDepEdges } from "./edges";
@@ -182,6 +183,12 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
     for (const chapter of campaign.chapters) {
       for (const [pageIndex, page] of chapter.pages.entries()) {
         const ploc = { campaignId: campaign.id, chapterId: chapter.id, pageId: page.id };
+        const overflows = canvasOverflows(page);
+        if (overflows.length) push({ severity: "warning", code: "layout.canvasfit", loc: ploc,
+          message: `页面 ${page.id}（${page.width}×${page.height}）超出画布：` +
+            overflows.map(({ width, height, scale, canvas }) =>
+              `${width}×${height} / GUI ${scale}（${Math.floor(canvas.width)}×${Math.floor(canvas.height)}）`).join("、"),
+        });
         const onPage = campaign.quests.filter((quest) => quest.chapterId === chapter.id && quest.pageId === page.id);
         for (let i = 0; i < onPage.length; i++) {
           for (let j = i + 1; j < onPage.length; j++) {

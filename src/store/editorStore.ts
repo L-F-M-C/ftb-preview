@@ -376,6 +376,7 @@ export const useEditor = create<EditorState>((set, get) => {
       await db.projects.delete(id);
       await db.sessions.delete(id);
       await db.blobs.where("projectId").equals(id).delete();
+      await db.comparisons.delete(id);
       const projects = get().projects.filter((project) => project.id !== id);
       set({ projects });
       if (projects.length) await get().selectProject(projects[0].id);

@@ -91,20 +91,22 @@ function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>): UiControl 
         ...box(["25% + 7px", CANVAS_Y], ["75% - 15px", "100% - 57px"], 2),
         type: "collection_panel", collection_name: COLLECTION, clips_children: true,
         controls: [
-          ...page.edges.map((edge, index) => ({ [`edge_${index}`]: {
-            ...image(`textures/tzgq/${edge.texture}_${LOCKED}`, [0, 0], ["100%", "100%"]),
-            keep_ratio: false, collection_index: page.actions.length + index + 1,
-            bindings: [hover, bind(normalized, "#texture")],
-          } })),
-          ...page.placed.filter(({ kind }) => kind === "quest").map((action) => ({
-            [`action_${action.index}`]: {
-              ...actionUi(action, page, uploadedIcons, [
-                percent((action.offset[0] - CANVAS_X + action.size[0] / 2) / page.width * 100),
-                percent((action.offset[1] - CANVAS_Y + action.size[1] / 2) / page.height * 100),
-              ]),
-              anchor_to: "center",
-            },
-          })),
+          { page_layer: {
+            ...box([0, 0], [page.width, page.height]),
+            type: "collection_panel", collection_name: COLLECTION, clips_children: true,
+            controls: [
+              ...page.edges.map((edge, index) => ({ [`edge_${index}`]: {
+                ...image(`textures/tzgq/${edge.texture}_${LOCKED}`, [0, 0], [page.width, page.height]),
+                keep_ratio: false, collection_index: page.actions.length + index + 1,
+                bindings: [hover, bind(normalized, "#texture")],
+              } })),
+              ...page.placed.filter(({ kind }) => kind === "quest").map(action => ({
+                [`action_${action.index}`]: actionUi(action, page, uploadedIcons, [
+                  action.offset[0] - CANVAS_X, action.offset[1] - CANVAS_Y,
+                ]),
+              })),
+            ],
+          } },
         ],
       } },
       { footer: {
