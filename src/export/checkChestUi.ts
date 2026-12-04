@@ -1,4 +1,4 @@
-import { DETAIL_SLOTS, detailMarker } from "./detailUi";
+import { DETAIL_SLOTS, VANILLA_TOOLTIP, detailMarker } from "./detailUi";
 import { CHEST_TITLE } from "./chestUi";
 import { LOGICAL_VANILLA, VANILLA_ICONS } from "../skin/vanilla-icons";
 import { normalizeNineSlice, pngSize } from "../editor/nineSlice";
@@ -6,7 +6,7 @@ import type { LayoutIndex } from "./checkJsonUi";
 import type { UiControl } from "./jsonUi";
 
 const path = "Quests_RP/ui/chest_screen.json";
-const vanilla = new Set([...Object.values(VANILLA_ICONS), ...Object.values(LOGICAL_VANILLA)]);
+const vanilla = new Set([VANILLA_TOOLTIP, ...Object.values(VANILLA_ICONS), ...Object.values(LOGICAL_VANILLA)]);
 const children = (control?: UiControl): [string, UiControl][] =>
   (control?.controls ?? []).flatMap(group => Object.entries(group));
 

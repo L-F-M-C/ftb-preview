@@ -43,8 +43,12 @@ it("derives slots from persistent progress on reopen and discards stale confirma
   );
   const quest = { conditions: [{ id: "collect", count: 10, type: "collect", consume: true }], rewards: [{ id: "reward" }] };
   const active = { complete: false, conditions: { collect: { count: 3 } }, rewards: {} };
-  const initial = detailSlots(quest, active, "active");
-  expect(initial[5].text).toBe("3/10");
+  const incomplete = detailSlots(quest, active, "active", undefined, () => 3);
+  expect(incomplete[5].text).toBe("3/10");
+  expect(incomplete[17]).toBeUndefined();
+  const initial = detailSlots(quest, active, "active", undefined, () => 10);
+  expect(initial[5].text).toBe("10/10|ready|");
+  expect(detailSlots(quest, active, "locked", undefined, () => 10)[17]).toBeUndefined();
   const request = initial[17].action;
   const { pending } = detailAction(request, undefined, 1);
   const confirmation = detailSlots(quest, active, "active", pending);

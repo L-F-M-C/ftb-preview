@@ -28,30 +28,54 @@ const label = (text: string, x: number, y: number, w: number, h = 14): UiControl
 function gate(marker: string, slot: number, control: UiControl): UiControl {
   return { ...control, collection_index: slot, bindings: [details, hover, view(hasTag(marker))] };
 }
-function iconButton(slot: number, x: number, y: number, width: number, size: number, titleKey: string, hint: string): UiControl {
-  const control = button("claim", slot, x, y, width, "|enabled|");
-  const press = control.controls![2].press;
-  const tooltipSize = 134;
-  press.size = [width, size];
-  press.controls = [{ highlight: {
-    ...box(x > 200 ? width - tooltipSize : 0, size + 2, tooltipSize, 32),
+export const VANILLA_TOOLTIP = "textures/ui/purpleBorder";
+const enabled = "|enabled|";
+
+function tooltipButton(actionSlot: number, x: number, y: number, title: string, info: Record<string, UiControl>[]): UiControl {
+  const size = 20;
+  const tooltipWidth = 152;
+  const active = button("claim", actionSlot, x, y, size, enabled).controls![2].press;
+  active.size = [size, size];
+  active.controls = [{ highlight: {
+    ...box(x > 175 ? size - tooltipWidth : 0, size + 4, tooltipWidth, 35),
     type: "panel", layer: 18,
     controls: [
-      { background: image("chest_panel_shade", 0.94) },
-      { name: label(titleKey, 5, 3, tooltipSize - 10) },
-      { hint: { ...label(`tzgq.ui.${hint}`, 5, 16, tooltipSize - 10), color: [1, 0.75, 0.2] } },
+      { background: { ...image("chest_panel_shade"), texture: VANILLA_TOOLTIP } },
+      { name: label(title, 5, 4, tooltipWidth - 10) },
+      ...info,
     ],
   } }];
-  return { ...control, size: [width, size], controls: [{ press }] };
+  // A separate hover target omits container button mappings until the action is available.
+  const passive = { ...active };
+  delete passive.button_mappings;
+  delete passive.sound_name;
+  return {
+    ...box(x, y, size, size), type: "collection_panel", collection_name: collection, layer: 6,
+    controls: [
+      { hover_only: {
+        ...box(0, 0, size, size), type: "collection_panel", collection_name: collection,
+        collection_index: actionSlot, bindings: [details, hover, view(`(not ${hasTag(enabled)})`)],
+        controls: [{ hint_target: passive }],
+      } },
+      { usable: gate(enabled, actionSlot, {
+        ...box(0, 0, size, size), type: "collection_panel", collection_name: collection,
+        controls: [{ press: active }],
+      }) },
+    ],
+  };
 }
 
 function titleClose(slot: number): UiControl {
-  const control = iconButton(slot, 325, 4, 18, 16, "tzgq.ui.close", "back");
-  const press = control.controls![0].press;
-  press.controls = [{ highlight: image("start_hover", 0.2) }];
-  control.controls!.unshift({ close_icon: { ...box(5, 4, 8, 8), type: "image", texture: "textures/tzgq/start_close", layer: 2 } });
+  const control = button("close", slot, 325, 4, 18, enabled);
+  const press = control.controls![2].press;
+  control.controls = [
+    { close_icon: { ...box(5, 4, 8, 8), type: "image", texture: "textures/tzgq/start_close", layer: 2 } },
+    { press },
+  ];
   return control;
 }
+
+const iconX = (center: number, index: number, count: number) => center - (count * 24 - 4) / 2 + index * 24;
 
 function button(text: string, slot: number, x: number, y: number, width: number, marker?: string): UiControl {
   const control: UiControl = {
@@ -76,10 +100,7 @@ const rewards = ["locked", "reward", "pending", "claimed"];
 
 export function questDetailUi(quest: Quest, id: string, d: number): UiControl {
   const prefix = `tzgq.detail.${id}`;
-  const compact = quest.conditions.length <= 2 && quest.rewards.length <= 3 &&
-    quest.rewards.every(reward => reward.type !== "item" || !!VANILLA_ICONS[reward.itemId]);
-  const footerY = compact ? 201 : 222;
-  const rowsEnd = compact ? 110 : 60 + Math.max(quest.conditions.length, quest.rewards.length) * 17;
+  const footerY = 201;
   return gate(detailMarker(id), 0, {
     type: "collection_panel", collection_name: collection, size: ["100%", "100%"], layer: 60,
     controls: [
@@ -91,60 +112,46 @@ export function questDetailUi(quest: Quest, id: string, d: number): UiControl {
           { heading: { ...label(quest.titleKey, 9, 6, 304), color: [0.16, 0.16, 0.16] } },
           { close: titleClose(d) },
           ...states.map(state => ({ [`state_${state}`]: gate(`|${state}|`, d + 4, label(`tzgq.ui.${state}`, 16, 28, 318)) })),
-          { description: { ...label(quest.descriptionKey, 24, rowsEnd + 9, 302, 48), allow_clipping: false } },
+          { description: { ...label(quest.descriptionKey, 24, 111, 302, 72), allow_clipping: false } },
           { goals: { ...label("tzgq.ui.detail_goals", 16, 44, 150), text_alignment: "center", color: [0.05, 0.9, 0.9] } },
           { rewards: { ...label("tzgq.ui.detail_rewards", 184, 44, 150), text_alignment: "center", color: [1, 0.65, 0.06] } },
-          ...quest.conditions.slice(0, DETAIL_LIMIT).flatMap((condition, i) => {
-            const y = compact ? 64 : 60 + i * 17;
+          ...quest.conditions.slice(0, DETAIL_LIMIT).flatMap((_, i) => {
+            const x = iconX(91, i, quest.conditions.length);
+            const y = 65;
             const slot = d + 5 + i;
-            const progress = "(#hover_text - '§f' - '§o' - '§r' - '|done|' - '|pending|')";
-            const x = compact ? 16 + i * 80 : 15;
-            const goalWidth = compact ? (quest.conditions.length === 1 ? 150 : 75) : 83;
-            const goalIcon = condition.type === "collect" && VANILLA_ICONS[condition.itemId] || "textures/tzgq/start_badge_complete";
+            const progress = "(#hover_text - '§f' - '§o' - '§r' - '|done|' - '|pending|' - '|ready|')";
+            const texture = (name: string) => ({
+              ...box(x, y, 20, 20), type: "image", texture: `textures/tzgq/${name}`,
+            });
             return [
-              ...(compact ? [
-                { [`condition_icon_${i}`]: { ...box(x + (goalWidth - 18) / 2, y, 18, 18), type: "image", texture: goalIcon, alpha: 0.55 } },
-                { [`condition_check_${i}`]: gate("|done|", slot, {
-                  ...box(x + (goalWidth - 18) / 2, y, 18, 18), type: "image", texture: "textures/tzgq/start_badge_complete", layer: 4,
-                }) },
-              ] : []),
-              { [`condition_${i}`]: { ...label(`${prefix}.condition.${i}`, x, compact ? y + 19 : y, goalWidth), text_alignment: compact ? "center" : "left" } },
-              { [`count_${i}`]: {
-                ...label("#text", compact ? x : 98, compact ? y + 32 : y, compact ? goalWidth : 43), text_alignment: compact ? "center" : "left", localize: false, collection_index: slot,
-                bindings: [details, hover, view(progress, "#text"), view(`(not ${hasTag("|pending|")})`)],
-              } },
-              ...(!compact ? [{ [`done_${i}`]: gate("|done|", slot, {
-                ...box(142, y, 12, 12), type: "image", texture: "textures/tzgq/start_badge_complete", layer: 4,
-              }) }] : []),
-              { [`pending_${i}`]: gate("|pending|", slot, label("tzgq.ui.pending", compact ? x : 98, compact ? y + 32 : y, 68)) },
-              ...(condition.type === "checkmark" || condition.type === "collect" && condition.consume
-                ? [{ [`submit_${i}`]: compact && condition.type === "checkmark"
-                  ? iconButton(d + 17 + i, x + (goalWidth - 20) / 2, y - 1, 20, 20, `${prefix}.condition.${i}`, "confirm")
-                  : button(condition.type === "checkmark" ? "confirm" : "submit", d + 17 + i, compact ? x + goalWidth - 34 : 132, y - 2, 34, "|enabled|") }]
-                : []),
+              { [`condition_icon_${i}`]: texture("detail_check_incomplete") },
+              { [`condition_ready_${i}`]: gate("|ready|", slot, { ...texture("detail_check_ready"), layer: 1 }) },
+              { [`condition_done_${i}`]: gate("|done|", slot, { ...texture("start_badge_complete"), layer: 2 }) },
+              { [`condition_target_${i}`]: tooltipButton(d + 17 + i, x, y, `${prefix}.condition.${i}`, [
+                { count: {
+                  ...label("#text", 5, 18, 65), localize: false, collection_index: slot,
+                  bindings: [details, hover, view(progress, "#text")],
+                } },
+                { pending: gate("|pending|", slot, label("tzgq.ui.pending", 67, 18, 80)) },
+                { submit: gate("|ready|", slot, { ...label("tzgq.ui.detail_click_submit", 67, 18, 80), color: [1, 0.75, 0.2] }) },
+              ]) },
             ];
           }),
           ...quest.rewards.slice(0, DETAIL_LIMIT).flatMap((reward, i) => {
-            const y = compact ? 64 : 60 + i * 17;
+            const x = iconX(259, i, quest.rewards.length);
+            const y = 65;
+            const slot = d + 11 + i;
             const texture = reward.type === "item" ? VANILLA_ICONS[reward.itemId] : VANILLA_ICONS["minecraft:experience_bottle"];
-            if (compact && texture) {
-              const x = 259 - quest.rewards.length * 15 + i * 30;
-              return [
-                { [`reward_icon_${i}`]: { ...box(x, y, 20, 20), type: "image", texture, layer: 3 } },
-                ...["available", "claimed"].map(status => ({ [`reward_badge_${i}_${status}`]: gate(`|${status}|`, d + 11 + i, {
-                  ...box(x + 12, y - 2, 10, 10), type: "image", layer: 4,
-                  texture: `textures/tzgq/start_badge_${status === "available" ? "claimable" : "complete"}`,
-                }) })),
-                { [`reward_amount_${i}`]: { ...label(String(reward.type === "item" ? reward.count : reward.amount), x - 2, y + 23, 24),
-                  localize: false, text_alignment: "center" } },
-                { [`claim_${i}`]: iconButton(d + 23 + i, x, y, 20, 20, `${prefix}.reward.${i}`, "claim") },
-              ];
-            }
             return [
-              ...(texture ? [{ [`reward_icon_${i}`]: { ...box(183, y, 12, 12), type: "image", texture, layer: 3 } }] : []),
-              { [`reward_${i}`]: label(`${prefix}.reward.${i}`, 197, y, 78) },
-              ...rewards.map(state => ({ [`reward_${i}_${state}`]: gate(`|${state}|`, d + 11 + i, label(`tzgq.ui.${state}`, 277, y, 57)) })),
-              { [`claim_${i}`]: button("claim", d + 23 + i, 277, y - 2, 57, "|enabled|") },
+              { [`reward_icon_${i}`]: { ...box(x, y, 20, 20), type: "image", texture: texture ?? "textures/tzgq/start_badge_claimable", layer: 3 } },
+              ...["available", "claimed"].map(status => ({ [`reward_badge_${i}_${status}`]: gate(`|${status}|`, slot, {
+                ...box(x + 12, y - 2, 10, 10), type: "image", layer: 4,
+                texture: `textures/tzgq/start_badge_${status === "available" ? "claimable" : "complete"}`,
+              }) })),
+              { [`reward_target_${i}`]: tooltipButton(d + 23 + i, x, y, `${prefix}.reward.${i}`, [
+                ...rewards.map(status => ({ [status]: gate(`|${status}|`, slot, label(`tzgq.ui.${status}`, 5, 18, 142)) })),
+                { claim: gate("|available|", slot, { ...label("tzgq.ui.detail_click_claim", 5, 18, 142), color: [1, 0.75, 0.2] }) },
+              ]) },
             ];
           }),
           { inspect: button("inspect", d + 1, 16, footerY, 80, "|enabled|") },

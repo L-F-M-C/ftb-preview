@@ -6,7 +6,7 @@ import { computeGuiLayout, type GuiScale } from "./guiLayout";
 import { edgeVisual, nodeVisual } from "./preview";
 import { buildPackFiles } from "../export/mcaddon";
 import { fetchAsset, loadTemplate } from "../export/loadTemplate";
-import { detailMarker } from "../export/detailUi";
+import { detailMarker, VANILLA_TOOLTIP } from "../export/detailUi";
 import { FRAME_PREFIX, LOCKED } from "../export/contract";
 import { type UiControl } from "../export/jsonUi";
 import { skinView, VANILLA_ICONS } from "../skin/vanilla-icons";
@@ -151,8 +151,9 @@ export function PackagePreview({ reference }: { reference: string | null }) {
       quest.conditions.forEach((entry, i) => {
         const count = "count" in entry ? entry.count : 1;
         const complete = status === "claimable" || status === "complete";
-        addData(d + 5 + i, `${complete ? count : 0}/${count}${complete ? "|done|" : ""}`);
-        if (status === "active" && (entry.type === "checkmark" || entry.type === "collect" && entry.consume)) {
+        const ready = status === "active" && entry.type === "checkmark";
+        addData(d + 5 + i, `${complete ? count : 0}/${count}${complete ? "|done|" : ready ? "|ready|" : ""}`);
+        if (ready) {
           addData(d + 17 + i, "|enabled|", text("tzgq.ui.submit"));
         }
       });
@@ -324,14 +325,14 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
         expression.startsWith("(not") ? token && !data.includes(token) : exact && exact !== data) return null;
   }
   const action = slot && scene.page.actions[slot.index];
-  if (control.type === "button" && slot) {
+  if (control.type === "button" && (slot || control.hover_control === "highlight")) {
     const highlight = control.controls?.[0].highlight;
     const hover = highlight?.texture && scene.artifact.textures.get(highlight.texture);
     const hoverPanel = highlight?.type === "panel" ? drawControl("reward-tooltip", highlight, rect, scene, slot) : null;
     const buttonStyle = { ...style, "--ui-hover-opacity": highlight?.alpha ?? 1 } as CSSProperties;
     const tooltipKey = highlight?.controls?.find(group => group.name)?.name.text;
     return <button key={name} type="button" className={`${className} json-ui-button`} data-ui-control={name}
-      style={buttonStyle} disabled={action?.kind === "claim_all" || scene.detailOpen && !!action} aria-label={caption || tooltipKey ? scene.text((caption ?? tooltipKey)!) : slot.label} onClick={() => scene.act(slot)}>
+      style={buttonStyle} disabled={action?.kind === "claim_all" || scene.detailOpen && !!action} aria-label={caption || tooltipKey ? scene.text((caption ?? tooltipKey)!) : slot?.label} onClick={slot && control.button_mappings ? () => scene.act(slot) : undefined}>
       {(hover || hoverPanel) && <span className="json-ui-button-hover">
         {hover ? <UiTexture texture={hover} width={rect.width} height={rect.height} /> : hoverPanel}
       </span>}
@@ -351,6 +352,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
     style={{ ...style,
       color: control.color && `rgb(${control.color.map((channel) => channel * 255).join(" ")})`,
       textAlign: control.text_alignment === "center" ? "center" : undefined,
+      ...(textureKey === VANILLA_TOOLTIP ? { background: "#100010f5", border: "2px solid #360079" } : {}),
       overflow: control.clips_children ? "hidden" : undefined }}>
     {texture ? <UiTexture texture={texture} width={rect.width} height={rect.height} tiled={control.tiled} /> :
       fallback && <img src={fallback} width={rect.width} height={rect.height} alt="" />}

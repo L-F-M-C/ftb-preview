@@ -56,6 +56,15 @@ function selectPage(player) {
 function populate(view) {
   const { player, campaign, scope, chapter, page, container } = view;
   inspect(player, campaign, scope);
+  refreshGraph(view);
+  const marker = new ItemStack("minecraft:stone", 1);
+  marker.nameTag = view.slots[0].text;
+  container.setItem(0, marker);
+  write(player, PREFERENCE, { version: 1, campaign: campaign.id, chapter: chapter.id, page: page.id });
+}
+
+function refreshGraph(view) {
+  const { campaign, scope, chapter, page, container } = view;
   const slots = chestSlots(layouts[campaign.id][chapter.id][page.id], campaign.questsById,
     quest => stateFor(scope, campaign, quest), dependencyState);
   const next = slots.map(({ action, text }) => {
@@ -71,9 +80,7 @@ function populate(view) {
       container.setItem(index, replacement);
     }
   }
-  container.setItem(0, next[0]);
   view.slots = slots;
-  write(player, PREFERENCE, { version: 1, campaign: campaign.id, chapter: chapter.id, page: page.id });
 }
 
 function clearButtons(player) {
@@ -103,7 +110,14 @@ function updateDetail(view, record = recordFor(view.scope, view.detail.quest)) {
   if (detail.pending && (detail.pending.revision !== record.revision || detail.state !== state)) detail.pending = undefined;
   detail.state = state;
   detail.revision = record.revision;
-  detail.slots = detailSlots(detail.quest, record, state, detail.pending);
+  const counts = new Map();
+  const carried = detail.quest.conditions.some(entry => entry.type === "collect" && entry.consume)
+    ? inventory(view.player) : undefined;
+  if (carried) for (let i = 0; i < carried.size; i++) {
+    const item = carried.getItem(i);
+    if (item) counts.set(item.typeId, (counts.get(item.typeId) ?? 0) + item.amount);
+  }
+  detail.slots = detailSlots(detail.quest, record, state, detail.pending, id => counts.get(id) ?? 0);
   detail.slots.forEach((entry, i) => syncSlot(container, detail.start + i, entry));
   syncSlot(container, 0, { text: detailPageTag(view.slots[0].text, detail.id) });
 }
@@ -145,6 +159,7 @@ function pollDetail(view) {
       if (execute.kind !== "claim" && result === "success") inspect(player, campaign, scope, true);
     }
   } else if (!dirty && !graphChanged) return;
+  refreshGraph(view);
   updateDetail(view);
 }
 
