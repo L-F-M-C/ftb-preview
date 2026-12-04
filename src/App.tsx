@@ -1,3 +1,4 @@
+import { ItemPicker } from "./editor/ItemPicker";
 import { publicUrl } from "./publicUrl";
 import { uiText } from "./ui/siteLanguage";
 import { DEFAULT_SIMULATION } from "./editor/guiLayout";
@@ -205,6 +206,7 @@ function TopBar({ issues, advanced, setAdvanced, showIssues }: {
           <button className="tree-btn" onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); void state.duplicate(); }}>{uiText("复制")}</button>
           <button className="tree-btn" onClick={() => setDeleting(true)}>{uiText("删除")}</button>
           <button className="tree-btn" onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); setTemplate("sample"); setNewName(""); setCreating(true); }}>{uiText("从示例模板开始")}</button>
+          <MainPackImport />
           <Backup />
           <button className="tree-btn" disabled={!!blocking.length} title={exportLabel} onClick={() => setExporting(true)}>{uiText("导出附加包")}</button>
           <button className="tree-btn" onClick={() => setShortcuts(true)}>{uiText("快捷键说明")}</button>
@@ -661,7 +663,7 @@ function Conditions({ quest, onChange }: { quest: Quest; onChange: (patch: Parti
           }}>
             {["collect", "kill", "reach_dimension", "reach_biome", "checkmark"].map((type) => <option key={type}>{type}</option>)}
           </select><Caption text="选择玩家如何满足这项目标。" /></label>
-          {"itemId" in condition && <Field label={uiText("物品")} value={condition.itemId} onCommit={(itemId) => replaceCondition(quest, index, { ...condition, itemId }, onChange)} />}
+          {"itemId" in condition && <ItemPicker value={condition.itemId} onCommit={(itemId) => replaceCondition(quest, index, { ...condition, itemId }, onChange)} />}
           {"entityId" in condition && <Field label={uiText("实体")} value={condition.entityId} onCommit={(entityId) => replaceCondition(quest, index, { ...condition, entityId }, onChange)} />}
           {"dimensionId" in condition && <Field label={uiText("维度")} value={condition.dimensionId ?? ""} onCommit={(dimensionId) => replaceCondition(quest, index, { ...condition, dimensionId }, onChange)} />}
           {"biomeId" in condition && <Field label={uiText("群系")} value={condition.biomeId} onCommit={(biomeId) => replaceCondition(quest, index, { ...condition, biomeId }, onChange)} />}
@@ -690,7 +692,7 @@ function Rewards({ quest, onChange }: { quest: Quest; onChange: (patch: Partial<
             <option value="item">{uiText("物品")}</option>
             <option value="xp">{uiText("经验")}</option>
           </select><Caption text="选择领取后发放物品或经验。" /></label>
-          {reward.type === "item" && <Field label={uiText("物品")} value={reward.itemId} onCommit={(itemId) => {
+          {reward.type === "item" && <ItemPicker value={reward.itemId} onCommit={(itemId) => {
             const rewards = quest.rewards.slice();
             rewards[index] = { ...reward, itemId };
             onChange({ rewards });
@@ -820,7 +822,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const skin = skinView(state.skinId, Object.keys(state.iconUrls));
-  const issues = validate(state.config, { lang: state.lang, skin, progressModeLocked: state.progressModeLocked, lockedModes: state.lockedModes });
+  const issues = validate(state.config, { lang: state.lang, itemNames: state.itemNames, skin, progressModeLocked: state.progressModeLocked, lockedModes: state.lockedModes });
   const gate = exportGate(issues, confirmOver);
   const over = issues.filter((issue) => issue.code === "budget.nodes" || issue.code === "budget.edges");
   const warnings = issues.filter((issue) => issue.severity === "warning");
@@ -871,6 +873,31 @@ function Corrupt() {
       <button className="rounded bg-amber-700 px-3 py-2" onClick={downloadCorrupt}>{uiText("导出原始数据")}</button>
     </div>
   );
+}
+
+function MainPackImport() {
+  const [status, setStatus] = useState("");
+  const [busy, setBusy] = useState(false);
+  const count = useEditor(state => Object.keys(state.itemNames).length);
+  const importMainPack = useEditor(state => state.importMainPack);
+  return <div className="pack-catalog-import">
+    <label className="tree-btn">{uiText("导入主包")}
+      <input className="sr-only" type="file" multiple accept=".mcaddon,.mcpack,.zip" disabled={busy} onChange={async event => {
+        const files = Array.from(event.currentTarget.files ?? []);
+        event.currentTarget.value = "";
+        if (!files.length) return;
+        setBusy(true);
+        setStatus(uiText("正在读取主包…"));
+        try {
+          const imported = await importMainPack(files);
+          setStatus(uiText("已识别 {n} 项物品或方块").replace("{n}", String(imported)));
+        } catch (error) {
+          setStatus(`${uiText("主包读取失败")} · ${errorMessage(error)}`);
+        } finally { setBusy(false); }
+      }} />
+    </label>
+    {(status || count > 0) && <small role="status">{status || uiText("已识别 {n} 项物品或方块").replace("{n}", String(count))}</small>}
+  </div>;
 }
 
 function Backup() {
@@ -977,8 +1004,9 @@ function useIssues(): Issue[] {
   const lockedModes = useEditor((state) => state.lockedModes);
   const skinId = useEditor((state) => state.skinId);
   const iconUrls = useEditor((state) => state.iconUrls);
-  return useMemo(() => validate(config, { lang, skin: skinView(skinId, Object.keys(iconUrls)), progressModeLocked, lockedModes }),
-    [config, lang, skinId, iconUrls, progressModeLocked, lockedModes]);
+  const itemNames = useEditor(state => state.itemNames);
+  return useMemo(() => validate(config, { lang, itemNames, skin: skinView(skinId, Object.keys(iconUrls)), progressModeLocked, lockedModes }),
+    [config, lang, itemNames, skinId, iconUrls, progressModeLocked, lockedModes]);
 }
 
 async function runExport(name: string, versionText: string, confirmOverLimit: boolean, setMessage: (value: string) => void, setBusy: (value: boolean) => void) {
@@ -995,6 +1023,7 @@ async function runExport(name: string, versionText: string, confirmOverLimit: bo
     const result = await buildPack({
       config: state.config,
       lang: state.lang,
+      itemNames: state.itemNames,
       identity,
       skin: skinView(state.skinId, Object.keys(state.iconUrls)),
       template,

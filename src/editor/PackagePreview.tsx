@@ -47,7 +47,7 @@ const editTextures = new Map<string, Texture>((Object.keys(PANEL_TEXTURES) as (k
 const UI_FILE = "Quests_RP/ui/chest_screen.json";
 
 type PreviewInputs = Pick<ReturnType<typeof useEditor.getState>,
-  "config" | "lang" | "skinId" | "iconUrls" | "projectId" | "readUploads">;
+  "config" | "lang" | "itemNames" | "skinId" | "iconUrls" | "projectId" | "readUploads">;
 
 type PreviewEntry = {
   inputs: PreviewInputs;
@@ -62,7 +62,7 @@ let lastPreview: PreviewEntry | undefined;
 function findPreview(inputs: PreviewInputs) {
   const cached = lastPreview?.inputs;
   if (cached && cached.projectId === inputs.projectId && cached.config === inputs.config &&
-      cached.lang === inputs.lang && cached.skinId === inputs.skinId && cached.iconUrls === inputs.iconUrls &&
+      cached.lang === inputs.lang && cached.itemNames === inputs.itemNames && cached.skinId === inputs.skinId && cached.iconUrls === inputs.iconUrls &&
       cached.readUploads === inputs.readUploads) return lastPreview;
 }
 
@@ -90,11 +90,11 @@ function cachedPreview(inputs: PreviewInputs): PreviewEntry {
   return entry;
 }
 
-async function generatePreview({ config, lang, skinId, iconUrls, readUploads }: PreviewInputs, urls: string[]): Promise<Artifact> {
+async function generatePreview({ config, lang, itemNames, skinId, iconUrls, readUploads }: PreviewInputs, urls: string[]): Promise<Artifact> {
   previewTemplate ??= loadTemplate().catch((error: unknown) => { previewTemplate = undefined; throw error; });
   const [template, uploads] = await Promise.all([previewTemplate, readUploads()]);
   const result = await buildPackFiles({
-    config, lang, skin: skinView(skinId, Object.keys(iconUrls)), identity: newIdentity(),
+    config, lang, itemNames, skin: skinView(skinId, Object.keys(iconUrls)), identity: newIdentity(),
     template, uploads, loadFrame: fetchAsset, confirmOverLimit: true,
   }, true);
   const chest = expandChestTemplates(readJson<Record<string, UiControl>>(result.files, UI_FILE)!);
@@ -151,7 +151,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
   const [proofOpen, setProofOpen] = useState(() => localStorage.getItem("tzgq.proofOpen") === "true");
   const [bounds, setBounds] = useState(false);
   const [detail, setDetail] = useState<string | null>(null);
-  const { config, lang, skinId, iconUrls, readUploads, projectId } = state;
+  const { config, lang, itemNames, skinId, iconUrls, readUploads, projectId } = state;
   const comparison = useComparison(projectId);
   const overlay = comparison.settings;
   const screen = overlay?.enabled ? { width: overlay.width, height: overlay.height } : resolution;
@@ -167,7 +167,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
 
   useEffect(() => {
     if (!loadPack) return;
-    const entry = cachedPreview({ config, lang, skinId, iconUrls, projectId, readUploads });
+    const entry = cachedPreview({ config, lang, itemNames, skinId, iconUrls, projectId, readUploads });
     let canceled = false;
     setError("");
     void entry.pending.then(() => {
@@ -176,7 +176,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       if (!canceled) setError(failure instanceof Error ? failure.message : String(failure));
     });
     return () => { canceled = true; };
-  }, [config, lang, skinId, iconUrls, projectId, readUploads, loadPack]);
+  }, [config, lang, itemNames, skinId, iconUrls, projectId, readUploads, loadPack]);
 
   const campaign = config.campaigns.find(({ id }) => id === state.campaignId);
   const chapter = campaign?.chapters.find(({ id }) => id === state.chapterId);

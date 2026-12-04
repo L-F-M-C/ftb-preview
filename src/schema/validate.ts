@@ -1,3 +1,4 @@
+import type { ItemNames } from "../editor/mainPack";
 import { DESCRIPTION_LIMIT, DETAIL_LIMIT, DETAIL_SLOTS, detailName } from "../export/detailUi";
 import { projectBook, canvasOverflows } from "../editor/canvasFit";
 import { QUEST_STATES } from "../export/contract";
@@ -30,6 +31,7 @@ export type SkinView = {
 
 export type ValidateContext = {
   lang: LangPack;
+  itemNames?: ItemNames;
   skin: SkinView;
   progressModeLocked?: boolean;
   lockedModes?: Record<string, "solo" | "team">;
@@ -146,7 +148,7 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
       for (const entry of [...quest.conditions, ...quest.rewards]) {
         const target = "itemId" in entry ? entry.itemId : "entityId" in entry ? entry.entityId :
           "biomeId" in entry ? entry.biomeId : "dimensionId" in entry ? entry.dimensionId : undefined;
-        if (target && !entry.textKey && !detailName(target, entry.type)) {
+        if (target && !entry.textKey && !detailName(target, entry.type, ctx.itemNames)) {
           push({ severity: "warning", code: "detail.name", message: `任务 ${quest.id} 缺少 ${target} 的名称映射，详情将显示 ID`, loc: qloc });
         }
       }

@@ -429,6 +429,29 @@ try {
     const after = await readyNode.boundingBox();
     assert(Math.abs(original.x - after.x) < 1 && Math.abs(original.y - after.y) < 1);
     assert.equal(await desktop.locator("[data-ui-control=page_layer]").evaluate(layer => layer.offsetWidth), 512);
+    const mainPack = new JSZip();
+    mainPack.file("test_BP/items/token.json", JSON.stringify({ "minecraft:item": {
+      description: { identifier: "demo:token" },
+      components: { "minecraft:display_name": { value: "item.demo:token" } },
+    } }));
+    mainPack.file("test_RP/texts/en_US.lang", "item.demo:token=Trial Token");
+    mainPack.file("test_RP/texts/zh_CN.lang", "item.demo:token=试炼令");
+    await desktop.getByText("文件", { exact: true }).click();
+    await desktop.getByLabel("导入主包").setInputFiles({
+      name: "main.mcaddon", mimeType: "application/zip", buffer: await mainPack.generateAsync({ type: "nodebuffer" }),
+    });
+    await desktop.getByText("已识别 1 项物品或方块", { exact: true }).waitFor();
+    await desktop.getByText("文件", { exact: true }).click();
+    await readyNode.locator("svg").click();
+    await desktop.locator(".inspector-quest summary", { hasText: "奖励" }).click();
+    const rewardPicker = desktop.locator(".inspector-quest .item-picker").first();
+    await rewardPicker.getByLabel("物品").fill("Trial Token");
+    await rewardPicker.getByRole("button", { name: "Trial Token", exact: true }).click();
+    assert.equal(await rewardPicker.getByLabel("物品").inputValue(), "Trial Token");
+    assert.equal(await rewardPicker.locator("code").textContent(), "demo:token");
+    await desktop.reload();
+    await desktop.locator(".inspector-quest summary", { hasText: "奖励" }).click();
+    assert.equal(await rewardPicker.getByLabel("物品").inputValue(), "Trial Token");
     console.log("Responsive canvas, package preview, chapter navigation, shortcuts and download checks passed.");
   } finally {
     await browser.close();

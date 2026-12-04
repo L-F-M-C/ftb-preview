@@ -1,6 +1,13 @@
 import { useEditor } from "../store/editorStore";
 
 const english: Record<string, string> = {
+  "导入主包": "Import main pack",
+  "正在读取主包…": "Reading main pack…",
+  "已识别 {n} 项物品或方块": "Recognized {n} items or blocks",
+  "主包读取失败": "Unable to read main pack",
+  "搜索物品名称或标识符": "Search item names or identifiers",
+  "使用输入的标识符": "Use entered identifier",
+  "没有匹配的物品": "No matching items",
   "显示在章节列表的分组标题。": "Shown as a heading in the chapter list.",
   "选择独立记录或队伍共享进度。": "Choose individual or shared team progress.",
   "选择完成全部还是任一依赖后解锁。": "Unlock after all prerequisites or any one prerequisite is complete.",

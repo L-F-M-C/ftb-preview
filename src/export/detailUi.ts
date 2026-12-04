@@ -1,3 +1,4 @@
+import type { ItemNames } from "../editor/mainPack";
 import type { Quest } from "../schema/quest";
 import type { LangPack } from "../schema/lang";
 import type { UiControl } from "./jsonUi";
@@ -201,6 +202,7 @@ const entityNames: Record<string, [string, string]> = {
   "minecraft:zombie": ["Zombie", "僵尸"],
   "minecraft:skeleton": ["Skeleton", "骷髅"],
   "minecraft:creeper": ["Creeper", "苦力怕"],
+  "minecraft:warden": ["Warden", "监守者"],
 };
 const biomeNames: Record<string, [string, string]> = {
   "minecraft:hell": ["Nether Wastes", "下界荒地"],
@@ -208,12 +210,19 @@ const biomeNames: Record<string, [string, string]> = {
   "minecraft:plains": ["Plains", "平原"],
   "minecraft:forest": ["Forest", "森林"],
 };
-const itemNames: Record<string, [string, string]> = {
+const fallbackItemNames: Record<string, [string, string]> = {
   "minecraft:oak_planks": ["Oak Planks", "橡木木板"],
   "minecraft:torch": ["Torch", "火把"],
   "minecraft:coal": ["Coal", "煤炭"],
   "minecraft:netherrack": ["Netherrack", "下界岩"],
   "minecraft:book": ["Book", "书"],
+  "minecraft:oak_log": ["Oak Log", "橡木原木"],
+  "minecraft:iron_ingot": ["Iron Ingot", "铁锭"],
+  "minecraft:netherite_sword": ["Netherite Sword", "下界合金剑"],
+  "minecraft:diamond": ["Diamond", "钻石"],
+  "minecraft:enchanted_golden_apple": ["Enchanted Golden Apple", "附魔金苹果"],
+  "minecraft:dragon_egg": ["Dragon Egg", "龙蛋"],
+  "minecraft:nether_star": ["Nether Star", "下界之星"],
 };
 const dimensionNames: Record<string, [string, string]> = {
   "minecraft:overworld": ["Overworld", "主世界"],
@@ -221,18 +230,26 @@ const dimensionNames: Record<string, [string, string]> = {
   "minecraft:the_end": ["The End", "末地"],
 };
 
-export function detailName(id: string, type: string) {
+export const vanillaItemNameIds = [...new Set([
+  ...Object.keys(fallbackItemNames),
+  ...Object.keys(VANILLA_ICONS),
+  ...Object.keys(GENERATED_VANILLA_NAMES).filter(key => key.startsWith("item/")).map(key => key.slice(5)),
+])];
+
+export function detailName(id: string, type: string, itemNames?: ItemNames) {
+  const imported = type === "item" || type === "collect" ? itemNames?.[id] : undefined;
+  if (imported?.en_US || imported?.zh_CN) return [imported.en_US ?? imported.zh_CN!, imported.zh_CN ?? imported.en_US!];
   const category = type === "collect" || type === "item" ? "item" : type === "kill" ? "entity" :
     type === "reach_biome" ? "biome" : "dimension";
   const generated = GENERATED_VANILLA_NAMES[`${category}/${id}`];
   if (generated) return [generated.en_US, generated.zh_CN];
-  if (type === "collect" || type === "item") return VANILLA_ICONS[id] ? itemNames[id] : undefined;
+  if (type === "collect" || type === "item") return fallbackItemNames[id];
   if (type === "kill") return entityNames[id];
   if (type === "reach_biome") return biomeNames[id];
   return dimensionNames[id];
 }
 
-export function detailLanguage(quests: { id: string; quest: Quest }[], lang: LangPack): LangPack {
+export function detailLanguage(quests: { id: string; quest: Quest }[], lang: LangPack, itemNames?: ItemNames): LangPack {
   const result: LangPack = { en_US: { ...lang.en_US }, zh_CN: { ...lang.zh_CN } };
   for (const [index, locale] of (["en_US", "zh_CN"] as const).entries()) {
     const strings = result[locale];
@@ -246,13 +263,13 @@ export function detailLanguage(quests: { id: string; quest: Quest }[], lang: Lan
           "biomeId" in entry ? entry.biomeId : "dimensionId" in entry ? entry.dimensionId : "";
         const count = String("count" in entry ? entry.count : 1);
         strings[`${prefix}.condition.${i}`] = entry.textKey ? format(entry.textKey, [count]) :
-          format(`tzgq.ui.${entry.type}`, [detailName(target, entry.type)?.[index] ?? target, count]);
+          format(`tzgq.ui.${entry.type}`, [detailName(target, entry.type, itemNames)?.[index] ?? target, count]);
       });
       quest.rewards.forEach((entry, i) => {
         const count = String(entry.type === "item" ? entry.count : entry.amount);
         strings[`${prefix}.reward.${i}`] = entry.textKey ? format(entry.textKey, [count]) :
           format(`tzgq.ui.${entry.type === "item" ? "item" : entry.unit}`,
-            [entry.type === "item" ? detailName(entry.itemId, "item")?.[index] ?? entry.itemId : "", count]);
+            [entry.type === "item" ? detailName(entry.itemId, "item", itemNames)?.[index] ?? entry.itemId : "", count]);
       });
     }
   }

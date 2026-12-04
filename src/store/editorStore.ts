@@ -1,3 +1,5 @@
+import Dexie from "dexie";
+import { ITEM_CATALOG, readMainPack, readStoredItemNames, type ItemNames } from "../editor/mainPack";
 import { projectBook, pageInset } from "../editor/canvasFit";
 import { firstSafeCenter, inPageSafeArea } from "../editor/safeArea";
 import { create } from "zustand";
@@ -72,6 +74,8 @@ type EditorState = {
   publicAssets: boolean;
   blobCount: number;
   iconUrls: Record<string, string>;
+  itemNames: ItemNames;
+  importMainPack: (files: File[]) => Promise<number>;
   boot: () => Promise<void>;
   dismissGuide: () => void;
   selectProject: (id: string) => Promise<void>;
@@ -316,6 +320,7 @@ export const useEditor = create<EditorState>((set, get) => {
     publicAssets: false,
     blobCount: 0,
     iconUrls: {},
+    itemNames: {},
     async boot() {
       if (booting) return booting;
       booting = bootOnce();
@@ -335,6 +340,7 @@ export const useEditor = create<EditorState>((set, get) => {
       }
       const session = await db.sessions.get(id);
       const iconUrls = await readIconUrls(id, row.skinOverrides ?? {});
+      const itemNames = await readStoredItemNames((await db.blobs.get(`${id}:${ITEM_CATALOG}`))?.blob);
       const blobCount = Object.keys(iconUrls).length;
       const config = session?.history?.[session.historyIndex]?.config ?? loaded.project.config;
       const lang = session?.history?.[session.historyIndex]?.lang ?? loaded.project.lang;
@@ -364,6 +370,7 @@ export const useEditor = create<EditorState>((set, get) => {
         historyIndex: session?.history?.length ? session.historyIndex : 0,
         blobCount,
         iconUrls: replaceIconUrls(get().iconUrls, iconUrls),
+        itemNames,
         guide: shouldShowImportGuide({ dismissed: row.dismissedGuide, blobCount, publicAssets: get().publicAssets }),
       });
     },
@@ -713,6 +720,24 @@ export const useEditor = create<EditorState>((set, get) => {
       const locked = lockAfterExport(modeOf(get()));
       set({ progressModeLocked: true, lockedModes: locked.lockedModes, identity: get().identity });
       scheduleProject();
+    },
+    async importMainPack(files) {
+      const projectId = get().projectId;
+      if (!projectId) throw new Error("没有打开的项目");
+      const imported = await readMainPack(...await Promise.all(files.map(file => file.arrayBuffer())));
+      const count = Object.keys(imported).length;
+      if (!count) throw new Error("没有找到物品或方块定义，请导入带有行为包的主包。");
+      let merged: ItemNames = {};
+      await db.transaction("rw", db.blobs, async () => {
+        const id = `${projectId}:${ITEM_CATALOG}`;
+        const existing = await db.blobs.get(id);
+        const previous = await Dexie.waitFor(readStoredItemNames(existing?.blob));
+        merged = { ...previous };
+        for (const [key, names] of Object.entries(imported)) merged[key] = { ...previous[key], ...names };
+        await db.blobs.put({ id, projectId, logicalId: ITEM_CATALOG, blob: new Blob([JSON.stringify(merged)], { type: "application/json" }) });
+      });
+      if (projectId === get().projectId) set({ itemNames: merged });
+      return count;
     },
     async importBlobs(files) {
       const projectId = get().projectId;

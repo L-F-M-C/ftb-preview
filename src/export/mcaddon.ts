@@ -1,3 +1,4 @@
+import type { ItemNames } from "../editor/mainPack";
 import { projectBook } from "../editor/canvasFit";
 import { isPng, isUploadIconId } from "../skin/uploads";
 import { PANEL_TEXTURES, resolveFrame, resolveNodeHover, resolvePanelTexture, resolveStateIcon } from "../skin/frames";
@@ -25,6 +26,7 @@ const SHELL = ["shell", "sidebar", "canvas", "hover"] as const;
 export type PackInput = {
   config: QuestConfig;
   lang: LangPack;
+  itemNames?: ItemNames;
   identity: ExportIdentity;
   skin: SkinView;
   template: Map<string, Uint8Array>;
@@ -47,6 +49,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   const iconsForValidation = new Set([...input.skin.icons, ...uploads.keys()]);
   const context = {
     lang: input.lang,
+    itemNames: input.itemNames,
     skin: { ...input.skin, icons: iconsForValidation },
     progressModeLocked: input.progressModeLocked,
     lockedModes: input.lockedModes,
@@ -88,7 +91,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   const detailLang = detailLanguage(built.pages.flatMap(page => page.details ?? []), {
     en_US: { ...parseLang(enTemplate), ...input.lang.en_US },
     zh_CN: { ...parseLang(zhTemplate), ...input.lang.zh_CN },
-  });
+  }, input.itemNames);
   const chestUi = buildChestUi(built.pages, new Set(uploads.keys()), detailLang, projectBook(input.config.campaigns));
   const uiSource = `${JSON.stringify(chestUi)}\n`;
   const groups = chestUi.tzgq_quest_book.controls[0].tzgq_data.controls;
