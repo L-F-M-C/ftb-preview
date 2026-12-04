@@ -1,7 +1,7 @@
 import { firstSafeCenter, inPageSafeArea } from "../editor/safeArea";
 import { create } from "zustand";
 import { boxesOverlap } from "../editor/geometry";
-import { arrangePoints, canPlace, chainPoints, pastePoints, WIDE_PAGE } from "../editor/editGeometry";
+import { arrangePoints, canPlace, chainPoints, pastePoints, STARTER_PAGE, WIDE_PAGE } from "../editor/editGeometry";
 import type { PreviewMode } from "../editor/preview";
 import type { LangPack } from "../schema/lang";
 import { EDITOR_SCHEMA_VERSION } from "../schema/limits";
@@ -49,6 +49,9 @@ type EditorState = {
   placementMessage: string;
   notifyPlacement: () => void;
   locale: keyof LangPack;
+  editLocale: keyof LangPack;
+  setEditLocale: (locale: keyof LangPack) => void;
+  saveStates: Record<string, "saving" | "saved" | "failed">;
   clipboard: Clipboard | null;
   siteLocale: keyof LangPack;
   setSiteLocale: (locale: keyof LangPack) => void;
@@ -71,7 +74,7 @@ type EditorState = {
   boot: () => Promise<void>;
   dismissGuide: () => void;
   selectProject: (id: string) => Promise<void>;
-  createProject: (name?: string) => Promise<void>;
+  createProject: (name?: string, template?: "blank" | "sample") => Promise<void>;
   duplicate: () => Promise<void>;
   removeProject: () => Promise<void>;
   undo: () => void;
@@ -110,6 +113,7 @@ type EditorState = {
   downloadCorrupt: () => void;
 };
 
+const projectRevisions = new Map<string, number>();
 const projectTimers = new Map<string, ReturnType<typeof setTimeout>>();
 const resetCamera = { zoom: 1, pan: { x: 0, y: 0 } };
 let booting: Promise<void> | null = null;
@@ -162,9 +166,15 @@ export const useEditor = create<EditorState>((set, get) => {
     placementMessage: "",
     notifyPlacement() { set({ placementMessage: "当前位置没有足够空间。可移动节点或在页面属性中扩大页面。" }); },
     locale: "zh_CN",
+    saveStates: {},
+    editLocale: typeof localStorage !== "undefined" && localStorage.getItem("tzgq.editLocale") === "en_US" ? "en_US" : "zh_CN",
+    setEditLocale(locale) {
+      set({ editLocale: locale });
+      if (typeof localStorage !== "undefined") localStorage.setItem("tzgq.editLocale", locale);
+    },
     siteLocale: typeof localStorage !== "undefined" && localStorage.getItem("tzgq.siteLocale") === "en_US" ? "en_US" : "zh_CN",
     setSiteLocale(locale) {
-      set({ siteLocale: locale, locale });
+      set({ siteLocale: locale });
       if (typeof localStorage !== "undefined") localStorage.setItem("tzgq.siteLocale", locale);
       void persistSession(get());
     },
@@ -348,10 +358,23 @@ export const useEditor = create<EditorState>((set, get) => {
         guide: shouldShowImportGuide({ dismissed: row.dismissedGuide, blobCount, publicAssets: get().publicAssets }),
       });
     },
-    async createProject(name = "未命名项目") {
+    async createProject(name = "未命名项目", template = "sample") {
       const id = crypto.randomUUID();
-      const config = loadSampleConfig();
-      await db.projects.add(rowFrom(id, name, config, sampleLang));
+      const titleKey = "tzgq.campaign.main.title";
+      const chapterKey = "tzgq.campaign.main.start";
+      const config: QuestConfig = template === "sample" ? loadSampleConfig() : {
+        schemaVersion: 1,
+        campaigns: [{
+          id: "main", titleKey, progressMode: "solo", quests: [],
+          chapters: [{ id: "start", titleKey: chapterKey, icon: "book", order: 1,
+            pages: [{ id: "page_1", ...STARTER_PAGE }] }],
+        }],
+      };
+      const lang = template === "sample" ? sampleLang : {
+        en_US: { [titleKey]: "Quest Book", [chapterKey]: "First Chapter" },
+        zh_CN: { [titleKey]: "任务书", [chapterKey]: "第一章" },
+      };
+      await db.projects.add(rowFrom(id, name, config, lang));
       set({ projects: [...get().projects, { id, name }] });
       await get().selectProject(id);
     },
@@ -780,10 +803,18 @@ function scheduleProject() {
   const state = useEditor.getState();
   if (!state.projectId) return;
   const id = state.projectId;
+  const revision = (projectRevisions.get(id) ?? 0) + 1;
+  projectRevisions.set(id, revision);
+  const mark = (value: "saving" | "saved" | "failed") => {
+    if (projectRevisions.get(id) === revision) useEditor.setState(current => ({
+      saveStates: { ...current.saveStates, [id]: value },
+    }));
+  };
+  mark("saving");
   clearTimeout(projectTimers.get(id));
   projectTimers.set(id, setTimeout(() => {
     projectTimers.delete(id);
-    void persistProject(state);
+    void persistProject(state).then(() => mark("saved"), () => mark("failed"));
   }, 300));
 }
 

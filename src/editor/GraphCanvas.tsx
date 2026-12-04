@@ -1,24 +1,22 @@
-import { projectBook } from "./canvasFit";
 import { uiText } from "../ui/siteLanguage";
-import { simulationMetrics, type Simulation } from "./guiLayout";
 import type { EdgeState } from "../export/contract";
 import { edgePolyline } from "./edgeGeometry";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { questShape } from "../schema/quest";
 import { NodeArtwork } from "./NodeArtwork";
-import { type Point, frameSize, NODE_HALF, NODE_SIZE, screenToWorld, viewCamera, zoomAt } from "./geometry";
+import { type Point, frameSize, NODE_HALF, NODE_SIZE } from "./geometry";
 import { shownIcon } from "../skin/itemArt";
 import { edgeVisual, nodeVisual } from "./preview";
 import { pointsInMarquee, snapToAxes } from "./editGeometry";
 import { edgeTexture, STROKE } from "../export/raster";
 import { useEditor, selectedIds, currentEdges } from "../store/editorStore";
 
-export function GraphCanvas({ simulation }: { simulation: Simulation }) {
+export function GraphCanvas() {
   const config = useEditor((state) => state.config);
   const campaignId = useEditor((state) => state.campaignId);
   const chapterId = useEditor((state) => state.chapterId);
   const pageId = useEditor((state) => state.pageId);
-  const preview = useEditor((state) => state.preview);
+  const preview = "derived";
   const zoom = useEditor((state) => state.zoom);
   const pan = useEditor((state) => state.pan);
   const selection = useEditor((state) => state.selection);
@@ -41,11 +39,10 @@ export function GraphCanvas({ simulation }: { simulation: Simulation }) {
   const draftNodeRef = useRef(draftNode);
   const draftPointRef = useRef(draftPoint);
   const [marquee, setMarquee] = useState<{ start: { x: number; y: number }; end: { x: number; y: number } } | null>(null);
-  const [stage, setStage] = useState({ w: 0, h: 0 });
+  const [draftLink, setDraftLink] = useState<{ source: Point; target: Point } | null>(null);
 
   const campaign = config.campaigns.find((entry) => entry.id === campaignId);
   const page = campaign?.chapters.find((entry) => entry.id === chapterId)?.pages.find((entry) => entry.id === pageId);
-  const book = projectBook(config.campaigns);
   const quests = campaign?.quests.filter((quest) => quest.chapterId === chapterId && quest.pageId === pageId) ?? [];
   const edges = currentEdges({ config, campaignId, chapterId, pageId });
 
@@ -75,47 +72,27 @@ export function GraphCanvas({ simulation }: { simulation: Simulation }) {
 
   useEffect(() => {
     const node = viewport.current;
-    if (!node) return;
-    const measure = () => {
-      const { width, height } = node.getBoundingClientRect();
-      setStage({ w: width, h: height });
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [page]);
-
-  useEffect(() => {
-    const node = viewport.current;
     if (!node || !page) return;
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
-      const rect = node.getBoundingClientRect();
       const next = Math.max(0.25, Math.min(12, Number((zoom * (event.deltaY < 0 ? 1.15 : 1 / 1.15)).toFixed(3))));
-      const framed = zoomAt(rect.width, rect.height, page.width, page.height, zoom, pan, event.clientX - rect.left, event.clientY - rect.top, next, simulationMetrics(rect, simulation.resolution, simulation.guiScale, book, book.chapterCount).pixelsPerUnit);
-      setZoom(framed.zoom, framed.pan);
+      setZoom(next, pan);
     };
     node.addEventListener("wheel", onWheel, { passive: false });
     return () => node.removeEventListener("wheel", onWheel);
-  }, [page, pan, setZoom, zoom, simulation]);
+  }, [page, pan, setZoom, zoom]);
 
   if (!page) return <div className="grid h-full place-items-center text-stone-400">这一页不存在</div>;
 
-  const stageW = stage.w || page.width;
-  const stageH = stage.h || page.height;
-  const { pixelsPerUnit: baseScale } = simulationMetrics({ width: stageW, height: stageH }, simulation.resolution, simulation.guiScale, book, book.chapterCount);
-  const camera = viewCamera(stageW, stageH, page.width, page.height, zoom, pan, baseScale);
-
   const pointOf = (event: { clientX: number; clientY: number }) => {
     const rect = viewport.current!.getBoundingClientRect();
-    return screenToWorld(event.clientX, event.clientY, rect, camera);
+    return { x: (event.clientX - rect.left) * page.width / rect.width, y: (event.clientY - rect.top) * page.height / rect.height };
   };
 
   return (
     <div
       ref={viewport}
-      className="quest-map-stage"
+      className="quest-map-stage graph-embedded"
       tabIndex={0}
       aria-label="任务画布"
       style={{ cursor: spaceDown ? "grab" : "default", touchAction: "none" }}
@@ -127,6 +104,7 @@ export function GraphCanvas({ simulation }: { simulation: Simulation }) {
         event.currentTarget.setPointerCapture(event.pointerId);
         pinching.current = true;
         drag.current = null;
+        setDraftLink(null);
         draftNodeRef.current = null;
         draftPointRef.current = null;
         setDraftNode(null);
@@ -135,7 +113,8 @@ export function GraphCanvas({ simulation }: { simulation: Simulation }) {
       }}
       onPointerDown={(event) => {
         if (event.button === 1 || space.current || event.ctrlKey || event.metaKey) {
-          drag.current = { kind: "pan", px: event.clientX, py: event.clientY, ox: pan.x, oy: pan.y };
+          const scroll = viewport.current?.closest(".package-viewport");
+          drag.current = { kind: "pan", px: event.clientX, py: event.clientY, ox: scroll?.scrollLeft ?? 0, oy: scroll?.scrollTop ?? 0 };
           event.currentTarget.setPointerCapture(event.pointerId);
         } else if (event.button === 0) {
           const point = pointOf(event);
@@ -152,21 +131,21 @@ export function GraphCanvas({ simulation }: { simulation: Simulation }) {
             if (!b || !nextB) return;
             const previousDistance = Math.hypot(a.x - b.x, a.y - b.y);
             if (!previousDistance) return;
-            const rect = event.currentTarget.getBoundingClientRect();
             const live = useEditor.getState();
             const nextZoom = Math.max(0.25, Math.min(12, live.zoom * Math.hypot(nextA.x - nextB.x, nextA.y - nextB.y) / previousDistance));
-            const framed = zoomAt(rect.width, rect.height, page.width, page.height, live.zoom, live.pan,
-              (a.x + b.x) / 2 - rect.left, (a.y + b.y) / 2 - rect.top, nextZoom, baseScale);
-            setZoom(framed.zoom, {
-              x: framed.pan.x + (nextA.x + nextB.x - a.x - b.x) / 2,
-              y: framed.pan.y + (nextA.y + nextB.y - a.y - b.y) / 2,
-            });
+            setZoom(nextZoom, live.pan);
             return;
           }
         }
         const current = drag.current;
         if (!current) return;
-        if (current.kind === "pan") setZoom(zoom, { x: current.ox + event.clientX - current.px, y: current.oy + event.clientY - current.py });
+        if (current.kind === "pan") {
+          viewport.current?.closest(".package-viewport")?.scrollTo(current.ox - event.clientX + current.px, current.oy - event.clientY + current.py);
+        }
+        if (current.kind === "link") {
+          const source = quests.find(quest => quest.id === current.id);
+          if (source) setDraftLink({ source, target: pointOf(event) });
+        }
         if (current.kind === "node" && current.id) {
           if (Math.hypot(event.clientX - current.px, event.clientY - current.py) < 2) return;
           const point = pointOf(event);
@@ -211,12 +190,14 @@ export function GraphCanvas({ simulation }: { simulation: Simulation }) {
         draftPointRef.current = null;
         setDraftNode(null);
         setDraftPoint(null);
+        setDraftLink(null);
         drag.current = null;
       }}
       onPointerCancel={(event) => {
         touches.current.delete(event.pointerId);
         if (!touches.current.size) pinching.current = false;
         drag.current = null;
+        setDraftLink(null);
         draftNodeRef.current = null;
         draftPointRef.current = null;
         setDraftNode(null);
@@ -229,8 +210,8 @@ export function GraphCanvas({ simulation }: { simulation: Simulation }) {
         addQuest(point.x, point.y);
       }}
     >
-      <svg width="100%" height="100%" viewBox={`0 0 ${stageW} ${stageH}`} className="quest-map-svg">
-        <g transform={`translate(${camera.originX} ${camera.originY}) scale(${camera.scale})`}>
+      <svg width="100%" height="100%" viewBox={`0 0 ${page.width} ${page.height}`} className="quest-map-svg">
+        <g>
           <rect className="quest-page-boundary" width={page.width} height={page.height} vectorEffect="non-scaling-stroke" />
           {edges.map((edge, index) => {
             const waypoints = edge.waypoints?.map((point, pointIndex) =>
@@ -329,9 +310,11 @@ export function GraphCanvas({ simulation }: { simulation: Simulation }) {
               </g>
             );
           })}
+          {draftLink && <line pointerEvents="none" x1={draftLink.source.x} y1={draftLink.source.y}
+            x2={draftLink.target.x} y2={draftLink.target.y} stroke="#8eb6ff" strokeWidth={2} />}
           {marquee && <rect pointerEvents="none" x={Math.min(marquee.start.x, marquee.end.x)} y={Math.min(marquee.start.y, marquee.end.y)}
             width={Math.abs(marquee.end.x - marquee.start.x)} height={Math.abs(marquee.end.y - marquee.start.y)}
-            fill="#8eb6ff33" stroke="#8eb6ff" strokeWidth={1 / camera.scale} />}
+            fill="#8eb6ff33" stroke="#8eb6ff" vectorEffect="non-scaling-stroke" />}
         </g>
       </svg>
     </div>

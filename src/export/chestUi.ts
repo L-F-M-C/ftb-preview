@@ -28,6 +28,7 @@ const clickMappings = ["button.menu_select", "button.menu_ok"].map((from_button_
   from_button_id, to_button_id: "button.container_auto_place", mapping_type: "pressed",
 }));
 
+export const CHEST_ROOT_SIZE: NonNullable<UiControl["size"]> = ["100% - 16px", "100% - 16px"];
 export const CHEST_TITLE = "§r§0§f§d§r";
 const percent = (value: number) => `${Number(value.toFixed(6))}%`;
 
@@ -65,7 +66,7 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
         { from_button_id: "button.menu_inventory_cancel", to_button_id: "button.menu_exit", mapping_type: "global" },
       ],
       controls: [{ tzgq_data: {
-        type: "collection_panel", collection_name: COLLECTION, size: ["100% - 16px", "100% - 16px"],
+        type: "collection_panel", collection_name: COLLECTION, size: CHEST_ROOT_SIZE,
         controls: [
           ...pages.map(page => ({ [`tzgq_page_${page.layoutId}`]: pageUi(page, uploadedIcons, book) })),
           ...details,
@@ -75,7 +76,7 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
   };
 }
 
-function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book: ReturnType<typeof projectBook>): UiControl {
+export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book: ReturnType<typeof projectBook>): UiControl {
   const footer = page.placed.filter(({ kind }) => !["chapter", "quest", "close"].includes(kind));
   const sidebar = page.placed.filter(({ kind }) => kind === "chapter");
   const close = page.placed.find(({ kind }) => kind === "close")!;

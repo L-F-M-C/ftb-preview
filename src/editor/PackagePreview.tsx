@@ -1,3 +1,12 @@
+import { GraphCanvas } from "./GraphCanvas";
+import { CHEST_ROOT_SIZE, pageUi } from "../export/chestUi";
+import { pagePlacement } from "../export/layout";
+import { PANEL_TEXTURES, resolvePanelTexture } from "../skin/frames";
+import shellMetadata from "../../public/template/Quests_RP/textures/tzgq/start_shell.json";
+import sidebarMetadata from "../../public/template/Quests_RP/textures/tzgq/start_sidebar.json";
+import hoverMetadata from "../../public/template/Quests_RP/textures/tzgq/start_hover.json";
+import english from "../../public/template/Quests_RP/texts/en_US.lang?raw";
+import chinese from "../../public/template/Quests_RP/texts/zh_CN.lang?raw";
 import { uiText } from "../ui/siteLanguage";
 import { publicUrl } from "../publicUrl";
 import { expandChestTemplates } from "../export/chestTemplates";
@@ -28,6 +37,13 @@ type Artifact = Pick<Awaited<ReturnType<typeof buildPackFiles>>, "built"> & {
 };
 type Slot = { index: number; label: string; texture?: string; icon?: string; data?: string };
 let previewTemplate: ReturnType<typeof loadTemplate> | undefined;
+const editLanguage = { en_US: parseLang(english), zh_CN: parseLang(chinese) };
+const editTextures = new Map<string, Texture>((Object.keys(PANEL_TEXTURES) as (keyof typeof PANEL_TEXTURES)[]).map(part => {
+  const metadata = ({ shell: shellMetadata, sidebar: sidebarMetadata, hover: hoverMetadata } as unknown as Record<string, TextureMetadata>)[part];
+  return [`textures/tzgq/${PANEL_TEXTURES[part]}`, {
+    url: publicUrl(resolvePanelTexture(part)), pixels: metadata?.base_size ?? [16, 16], metadata,
+  }];
+}));
 const UI_FILE = "Quests_RP/ui/chest_screen.json";
 
 type PreviewInputs = Pick<ReturnType<typeof useEditor.getState>,
@@ -108,7 +124,10 @@ async function generatePreview({ config, lang, skinId, iconUrls, readUploads }: 
   return { built: result.built, controls, textures, language: { en_US: languageFor("en_US"), zh_CN: languageFor("zh_CN") } };
 }
 
-export function PackagePreview({ reference, simulation, setSimulation }: { reference: string | null; simulation: Simulation; setSimulation: (value: Simulation) => void }) {
+export function PackagePreview({ reference, referenceControls, simulation, setSimulation, zoom }: {
+  reference: string | null; referenceControls: ReactNode; simulation: Simulation;
+  setSimulation: (value: Simulation) => void; zoom: "fit" | "100" | "200";
+}) {
   const state = useEditor();
   const viewport = useRef<HTMLDivElement>(null);
   const [space, setSpace] = useState({ width: 0, height: 0 });
@@ -125,6 +144,9 @@ export function PackagePreview({ reference, simulation, setSimulation }: { refer
   const setResolution = (value: Simulation["resolution"]) => setSimulation({ ...simulation, resolution: value });
   const setGuiScale = (value: GuiScale) => setSimulation({ ...simulation, guiScale: value });
   const [inspect, setInspect] = useState(false);
+  const editing = state.display === "graph";
+  const loadPack = !editing || inspect;
+  const [proofOpen, setProofOpen] = useState(() => localStorage.getItem("tzgq.proofOpen") === "true");
   const [bounds, setBounds] = useState(false);
   const [detail, setDetail] = useState<string | null>(null);
   const { config, lang, skinId, iconUrls, readUploads, projectId } = state;
@@ -142,6 +164,7 @@ export function PackagePreview({ reference, simulation, setSimulation }: { refer
   }, []);
 
   useEffect(() => {
+    if (!loadPack) return;
     const entry = cachedPreview({ config, lang, skinId, iconUrls, projectId, readUploads });
     let canceled = false;
     setError("");
@@ -151,20 +174,33 @@ export function PackagePreview({ reference, simulation, setSimulation }: { refer
       if (!canceled) setError(failure instanceof Error ? failure.message : String(failure));
     });
     return () => { canceled = true; };
-  }, [config, lang, skinId, iconUrls, projectId, readUploads]);
+  }, [config, lang, skinId, iconUrls, projectId, readUploads, loadPack]);
 
-  const page = artifact?.built.pages.find((entry) =>
-    entry.campaignId === state.campaignId && entry.chapterId === state.chapterId && entry.pageId === state.pageId);
   const campaign = config.campaigns.find(({ id }) => id === state.campaignId);
   const chapter = campaign?.chapters.find(({ id }) => id === state.chapterId);
-  const activeDetail = detail && campaign?.quests.find((quest) => quest.id === detail && quest.pageId === state.pageId && quest.chapterId === state.chapterId);
+  const authored = chapter?.pages.find(({ id }) => id === state.pageId);
+  const book = projectBook(config.campaigns);
+  const liveShell = editing || !artifact;
+  const editPage = liveShell && campaign && chapter && authored ? {
+    ...pagePlacement(campaign.chapters, chapter, authored, []),
+    layoutId: "editor", token: "", pageId: authored.id, width: authored.width, height: authored.height,
+    campaignId: campaign.id, campaignTitleKey: campaign.titleKey, chapterId: chapter.id, chapterTitleKey: chapter.titleKey,
+    chapterTitles: Object.fromEntries(campaign.chapters.map(entry => [entry.id, entry.titleKey])), edges: [],
+    details: undefined, detailStart: undefined,
+  } : undefined;
+  const page = editPage ?? artifact?.built.pages.find((entry) =>
+    entry.campaignId === state.campaignId && entry.chapterId === state.chapterId && entry.pageId === state.pageId);
+  const activeDetail = !editing && detail && campaign?.quests.find((quest) => quest.id === detail && quest.pageId === state.pageId && quest.chapterId === state.chapterId);
   let screenStatus: ReactNode;
   let detailToggle: ReactNode;
   let content: ReactNode = <p className="preview-message" role={error ? "alert" : "status"}>{error || uiText("正在生成包内预览…")}</p>;
 
-  if (artifact && page && campaign && chapter) {
-    const control = artifact.controls[`tzgq_page_${page.layoutId}`];
-    const text = (key: string) => artifact.language[state.locale][key] ?? artifact.language.en_US[key] ?? key;
+  if (page && campaign && chapter && (liveShell || artifact)) {
+    const control = liveShell ? {
+      size: CHEST_ROOT_SIZE, controls: [{ editor_book: pageUi(page, new Set(Object.keys(iconUrls)), book) }],
+    } : artifact?.controls[`tzgq_page_${page.layoutId}`];
+    const text = (key: string) => (liveShell ? lang[state.locale][key] ?? editLanguage[state.locale][key] ?? lang.en_US[key] ?? editLanguage.en_US[key] :
+      artifact?.language[state.locale][key] ?? artifact?.language.en_US[key]) ?? key;
     const quests = new Map(campaign.quests.map((quest) => [quest.id, quest]));
     const slots: Slot[] = page.actions.map((action, index) => {
       const chapter = campaign.chapters.find(({ id }) => id === action.id);
@@ -175,7 +211,7 @@ export function PackagePreview({ reference, simulation, setSimulation }: { refer
       }
       if (action.kind === "chapter" && chapter) {
         const claimable = campaign.quests.some(quest => quest.chapterId === chapter.id &&
-          nodeVisual(state.preview, quest.deps) === "claimable");
+          nodeVisual(editing ? "derived" : state.preview, quest.deps) === "claimable");
         return { index, label: text(chapter.titleKey), icon: chapter.icon,
           data: claimable ? "|chapter_claimable|" : undefined };
 
@@ -219,7 +255,7 @@ export function PackagePreview({ reference, simulation, setSimulation }: { refer
         if (status === "claimable") addData(d + 23 + i, "|enabled|", text("tzgq.ui.claim"));
       });
     }
-    detailToggle = <button type="button" aria-pressed={!!detailEntry} disabled={!firstQuest} onClick={() =>
+    detailToggle = !editing && <button type="button" aria-pressed={!!detailEntry} disabled={!firstQuest} onClick={() =>
       setDetail(detailEntry ? null : page.details?.find(({ quest }) => quest.id === selectedQuest)?.quest.id ?? firstQuest ?? null)}>{uiText("详情预览")}</button>;
     const act = (slot: Slot) => {
       if (detailEntry) {
@@ -241,8 +277,8 @@ export function PackagePreview({ reference, simulation, setSimulation }: { refer
       else if (action.kind === "back" || action.kind === "list") state.setDisplay("list");
     };
     if (isControl(control)) {
-      const book = projectBook(config.campaigns);
-      const { gui, displayScale } = simulationMetrics(space, screen, scale, book, book.chapterCount);
+      const { gui, displayScale: fitScale } = simulationMetrics(space, screen, scale, book, book.chapterCount);
+      const displayScale = (zoom === "fit" ? fitScale : Number(zoom) / 100) * state.zoom;
       const rect = controlRect({ x: 0, y: 0, ...gui.screen }, control);
       screenStatus = <output>GUI ×{gui.scale} · {Number(gui.screen.width.toFixed(2))} × {Number(gui.screen.height.toFixed(2))} GUI 单位
         {!gui.fits && <strong role="alert"> · 当前分辨率与 GUI 缩放下该页放不下（{gui.maxScale ? `最大 ×${gui.maxScale}` : "无可用倍率"}）</strong>}
@@ -260,7 +296,12 @@ export function PackagePreview({ reference, simulation, setSimulation }: { refer
               transform: `scale(${gui.scale})`,
             }}>
             {drawChildren(control, rect, {
-              artifact, slots, page, text, act, rootData, detailOpen: !!detailEntry,
+              textures: liveShell ? editTextures : artifact!.textures, slots, page, text, act, rootData, detailOpen: !!detailEntry,
+              editor: editing ? <>
+                <GraphCanvas />
+                {!campaign.quests.some(quest => quest.chapterId === chapter.id && quest.pageId === page.pageId) &&
+                  <div className="canvas-empty">{uiText("还没有任务，双击画布添加")}</div>}
+              </> : liveShell ? <div className="canvas-empty" role={error ? "alert" : "status"}>{error || uiText("正在生成包内预览…")}</div> : undefined,
             })}
           </div>
           {overlay?.enabled && comparison.url && <img className="screenshot-overlay" src={comparison.url} alt=""
@@ -270,7 +311,14 @@ export function PackagePreview({ reference, simulation, setSimulation }: { refer
     }
   }
   return <div className="package-preview">
-    <div className="preview-boundaries simulation-controls">
+    <details className="proof-tools" open={proofOpen} onToggle={event => {
+      const open = event.currentTarget.open;
+      setProofOpen(open);
+      localStorage.setItem("tzgq.proofOpen", String(open));
+    }}>
+      <summary>{uiText("校对工具")}</summary>
+      <div className="preview-boundaries simulation-controls">
+      {referenceControls}
       <label><input type="checkbox" checked={bounds} onChange={(event) => setBounds(event.target.checked)} />{uiText("显示控件边界")}</label>
       {detailToggle}
       <button type="button" aria-pressed={inspect} onClick={() => setInspect(!inspect)}>{uiText("素材检视")}</button>
@@ -322,7 +370,8 @@ export function PackagePreview({ reference, simulation, setSimulation }: { refer
       </>}
       {comparison.error && <span role="alert">{comparison.error}</span>}
       {screenStatus}
-    </div>
+      </div>
+    </details>
     <div ref={viewport} className="package-viewport" hidden={inspect}>{content}</div>
     {inspect && <div className="texture-inspector">
       {artifact ? [...artifact.textures.entries()].map(([name, texture]) => <section key={name}>
@@ -336,7 +385,8 @@ export function PackagePreview({ reference, simulation, setSimulation }: { refer
 }
 
 type Scene = {
-  artifact: Artifact;
+  textures: Map<string, Texture>;
+  editor?: ReactNode;
   slots: Slot[];
   rootData: string;
   detailOpen: boolean;
@@ -362,7 +412,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   const slot = typeof control.collection_index === "number" ? scene.slots[control.collection_index - 1] :
     actionIndex === undefined ? inherited : scene.slots[Number(actionIndex)];
   const rect = controlRect({ x: 0, y: 0, width: parent.width, height: parent.height }, control, (() => {
-    const texture = control.texture ? scene.artifact.textures.get(control.texture) : undefined;
+    const texture = control.texture ? scene.textures.get(control.texture) : undefined;
     const size = texture?.metadata?.base_size ?? texture?.pixels;
     return size ? { width: size[0], height: size[1] } : undefined;
   })());
@@ -381,7 +431,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   const action = slot && scene.page.actions[slot.index];
   if (control.type === "button" && (slot || control.hover_control === "highlight")) {
     const highlight = control.controls?.[0].highlight;
-    const hover = highlight?.texture && scene.artifact.textures.get(highlight.texture);
+    const hover = highlight?.texture && scene.textures.get(highlight.texture);
     const textRows = highlight?.controls?.find(group => group.body_text)?.body_text.controls;
     const rows = textRows?.flatMap(group => Object.entries(group)) ?? [];
     const tooltipKey = rows.find(([key]) => key === "name")?.[1].text;
@@ -414,7 +464,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
     actionIndex !== undefined && action?.kind === "chapter" ? " package-chapter" : "";
   const textureBinding = control.bindings?.some(({ target_property_name }) => target_property_name === "#texture");
   const textureKey = (textureBinding ? slot?.texture : undefined) ?? control.texture;
-  const texture = textureKey && scene.artifact.textures.get(textureKey);
+  const texture = textureKey && scene.textures.get(textureKey);
   const fallback = !texture && textureKey ? vanillaTextureUrl(textureKey) : undefined;
   const dataLabel = control.text === "#text" ? (slot?.data ?? "").replace(/\|[^|]+\|/g, "") : undefined;
   const label = dataLabel ?? (control.localize && control.text ? scene.text(control.text) : control.text);
@@ -422,11 +472,13 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
     style={{ ...style,
       color: control.color && `rgb(${control.color.map((channel) => channel * 255).join(" ")})`,
       textAlign: control.text_alignment === "center" ? "center" : undefined,
-      overflow: control.clips_children ? "hidden" : undefined }}>
+      overflow: control.clips_children ? "hidden" : undefined,
+      pointerEvents: name === "page_layer" && scene.editor ? "auto" : undefined,
+      backgroundColor: scene.editor && textureKey === "textures/tzgq/chest_panel_shade" ? "black" : undefined }}>
     {texture ? <UiTexture texture={texture} width={rect.width} height={rect.height} tiled={control.tiled} /> :
       fallback && <img src={fallback} width={rect.width} height={rect.height} alt="" />}
     {control.type === "label" && <span title={label} style={(name === "description" || name === "name") ? { whiteSpace: "normal", overflowWrap: "anywhere" } : undefined}>{label}</span>}
-    {drawChildren(control, rect, scene, slot)}
+    {name === "page_layer" && scene.editor ? scene.editor : drawChildren(control, rect, scene, slot)}
 
   </div>;
 }

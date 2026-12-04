@@ -15,15 +15,14 @@ try {
     mobile.setDefaultTimeout(8000);
     mobile.on("pageerror", (error) => console.error(error));
     await mobile.goto(url);
-    const book = mobile.locator(".quest-book");
+    const book = mobile.locator(".package-shell");
     await book.waitFor();
     for (const width of [360, 390, 430]) {
       await mobile.setViewportSize({ width, height: 844 });
       await mobile.waitForFunction(() => {
-        const frame = document.querySelector(".quest-book");
+        const frame = document.querySelector(".package-shell");
         const { width, height } = frame.getBoundingClientRect();
-        const expected = width * Number(frame.dataset.pageHeight) / Number(frame.dataset.pageWidth);
-        return Math.abs(height - expected) <= 1 && document.documentElement.scrollWidth <= innerWidth;
+        return width > 0 && height > 0 && width <= innerWidth && document.documentElement.scrollWidth <= innerWidth;
       });
     }
     await mobile.setViewportSize({ width: 390, height: 844 });
@@ -43,7 +42,7 @@ try {
     await mobile.locator("#details-panel .inspector-quest").waitFor();
     await mobile.getByRole("button", { name: "收起" }).tap();
 
-    await mobile.getByRole("button", { name: "更多" }).tap();
+    await mobile.getByText("文件", { exact: true }).tap();
     await mobile.getByRole("button", { name: "导入备份" }).tap();
     await mobile.getByRole("dialog", { name: "导入备份" }).waitFor();
     await mobile.touchscreen.tap(5, 5);
@@ -58,18 +57,17 @@ try {
       { x: midX + shift - radius, y: midY, id: 1 },
       { x: midX + shift + radius, y: midY, id: 2 },
     ];
-    const world = stage.locator(".quest-map-svg > g");
-    const beforePinch = await world.getAttribute("transform");
-    await gesture.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: fingers(35, 0) });
-    await gesture.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: fingers(62, 20) });
+    const beforePinch = (await book.boundingBox()).width;
+    await gesture.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: fingers(12, 0) });
+    await gesture.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: fingers(26, 0) });
     await gesture.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-    assert.notEqual(await world.getAttribute("transform"), beforePinch);
+    assert((await book.boundingBox()).width > beforePinch);
     assert.equal(await node.getAttribute("transform"), worldPosition);
     await stage.focus();
     await mobile.keyboard.press("0");
-    assert.equal(await world.getAttribute("transform"), beforePinch);
+    assert(Math.abs((await book.boundingBox()).width - beforePinch) <= 1);
 
-    const openExport = () => mobile.getByRole("button", { name: "导出附加包" }).tap();
+    const openExport = () => mobile.getByRole("button", { name: "导出附加包", exact: true }).tap();
     await openExport();
     const dialog = mobile.getByRole("dialog", { name: "导出 .mcaddon" });
     await dialog.waitFor();
@@ -85,6 +83,8 @@ try {
       body.append(content);
     });
     assert(await dialog.locator(".modal-body").evaluate((body) => body.scrollHeight > body.clientHeight));
+    const confirmation = dialog.getByText("确认带警告导出", { exact: false });
+    if (await confirmation.count()) await confirmation.locator("input").check();
     const download = dialog.getByRole("button", { name: "下载" });
     const bounds = await download.boundingBox();
     assert(bounds && bounds.y + bounds.height <= 844);
@@ -130,26 +130,21 @@ try {
     const desktop = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await desktop.goto(url);
     await desktop.getByRole("button", { name: "网站语言" }).click();
-    await desktop.getByRole("button", { name: "Package preview", exact: true }).waitFor();
+    await desktop.getByRole("button", { name: "Player view", exact: true }).waitFor();
     await desktop.getByRole("button", { name: "Site language" }).click();
     await desktop.getByRole("combobox", { name: "预览语言" }).selectOption("en_US");
-    await desktop.locator(".quest-book").waitFor();
+    await desktop.locator(".package-shell").waitFor();
     assert(await desktop.locator(".pack-col").isVisible());
     assert(await desktop.locator(".prop-col").isVisible());
     assert.equal(await desktop.locator(".mobile-panel-tabs").isVisible(), false);
     assert.equal(await desktop.locator('[data-quest="ready"]').getAttribute("transform"), worldPosition);
     const assertPageRatio = (w, h) => desktop.waitForFunction(({ w, h }) => {
-      const book = document.querySelector(".quest-book");
-      if (Number(book.dataset.pageWidth) !== w || Number(book.dataset.pageHeight) !== h) return false;
-      const { width, height, x, y } = book.getBoundingClientRect();
-      const parent = book.parentElement.getBoundingClientRect();
-      const stage = book.querySelector(".quest-map-stage").getBoundingClientRect();
-      const page = book.querySelector(".quest-page-boundary").getBoundingClientRect();
-      return Math.abs(height - width * h / w) <= 1 && Math.abs(page.height - page.width * h / w) <= 1 &&
-        Math.abs(x + width / 2 - parent.x - parent.width / 2) <= 1 &&
-        Math.abs(y + height / 2 - parent.y - parent.height / 2) <= 1 &&
-        Math.abs(page.y + page.height / 2 - stage.y - stage.height / 2) <= 1 &&
-        Math.abs(page.x + page.width / 2 - stage.x - stage.width / 2) <= 1;
+      const layer = document.querySelector("[data-ui-control=page_layer]");
+      if (layer?.offsetWidth !== w || layer?.offsetHeight !== h) return false;
+      const page = layer.querySelector(".quest-page-boundary").getBoundingClientRect();
+      const bounds = layer.getBoundingClientRect();
+      return Math.abs(page.height - page.width * h / w) <= 1 &&
+        Math.abs(bounds.width - page.width) <= 1 && Math.abs(bounds.height - page.height) <= 1;
     }, { w, h });
     await assertPageRatio(158, 120);
     const readyFrame = await desktop.locator('[data-quest="ready"] .node-frame').getAttribute("href");
@@ -162,8 +157,8 @@ try {
     await sizeField.blur();
     await desktop.locator('[data-quest="ready"][transform*="1.176"]').waitFor();
     const editingWidth = (await readyArtwork.boundingBox()).width;
-    await desktop.getByRole("button", { name: "包内预览" }).click();
-    const readyButton = desktop.getByRole("button", { name: "Set Out", exact: true });
+    await desktop.getByRole("button", { name: "玩家视角" }).click();
+    const readyButton = desktop.locator(".package-shell").getByRole("button", { name: "Set Out", exact: true });
     assert.equal(await readyButton.evaluate((button) => button.parentElement.querySelector(".tzgq-frame").dataset.texture),
       "textures/tzgq/start_frame_normal_active");
     assert(Math.abs((await readyButton.boundingBox()).width - editingWidth) <= 2);
@@ -186,6 +181,7 @@ try {
     await assertPageRatio(512, 200);
     await desktop.setViewportSize({ width: 1280, height: 760 });
     await assertPageRatio(512, 200);
+    await desktop.locator(".prop summary", { hasText: "技术" }).click();
     const heightField = desktop.getByLabel("高度", { exact: true });
     await heightField.fill("220");
     await heightField.blur();
@@ -200,19 +196,19 @@ try {
     assert.match(await firstDemo.locator(".node-frame").getAttribute("href"), /background_uncomplete_circle\.png$/);
     await firstDemo.locator(".node-artwork").hover();
     assert.equal(await firstDemo.locator(".node-hover").evaluate((image) => getComputedStyle(image).opacity), "0.38");
-    await desktop.getByRole("button", { name: "可领", exact: true }).click();
-    assert.equal(await firstDemo.locator(".node-badge").getAttribute("x"), "24");
-    await desktop.getByRole("button", { name: "按依赖", exact: true }).click();
     const editorLines = await desktop.locator(".quest-map-svg [data-edge]").evaluateAll((lines) => lines.map((line) => line.getAttribute("points")));
     assert.equal(editorLines.length, 20);
     if (process.env.SCREENSHOT_DIR) {
-      await desktop.locator(".quest-book").screenshot({ path: `${process.env.SCREENSHOT_DIR}/layout-demo-editor.png` });
+      await desktop.locator(".package-shell").screenshot({ path: `${process.env.SCREENSHOT_DIR}/layout-demo-editor.png` });
     }
-    await desktop.getByRole("button", { name: "包内预览" }).click();
+    await desktop.getByRole("button", { name: "玩家视角" }).click();
     const shell = desktop.locator(".package-shell");
     await shell.waitFor();
     const previewEdges = shell.locator('[data-texture^="textures/tzgq/edge_"]');
+    await previewEdges.first().waitFor();
     assert.equal(await previewEdges.count(), editorLines.length);
+    await desktop.getByLabel("模拟进度").selectOption("claimable");
+    await desktop.getByLabel("模拟进度").selectOption("derived");
     const firstEdge = await previewEdges.first().evaluate(async (node) => ({
       name: node.dataset.texture,
       bytes: Array.from(new Uint8Array(await fetch(node.querySelector("image").getAttribute("href")).then((result) => result.arrayBuffer()))),
@@ -221,21 +217,24 @@ try {
     const textureUrl = () => previewEdges.first().locator("image").getAttribute("href");
     const cachedTexture = await textureUrl();
     await desktop.getByRole("button", { name: "编辑", exact: true }).click();
-    await desktop.getByRole("button", { name: "包内预览" }).click();
+    await desktop.getByRole("button", { name: "玩家视角" }).click();
     assert.equal(await textureUrl(), cachedTexture);
 
     await desktop.getByRole("button", { name: "编辑", exact: true }).click();
     await desktop.getByRole("button", { name: "layout_demo", exact: true }).click();
+    if (!(await heightField.isVisible())) await desktop.locator(".prop summary", { hasText: "技术" }).click();
     await heightField.fill("220");
     await heightField.blur();
-    await desktop.getByRole("button", { name: "包内预览" }).click();
+    await desktop.getByRole("button", { name: "玩家视角" }).click();
     assert.notEqual(await textureUrl(), cachedTexture);
     await desktop.getByRole("button", { name: "编辑", exact: true }).click();
     await desktop.getByRole("button", { name: "layout_demo", exact: true }).click();
+    if (!(await heightField.isVisible())) await desktop.locator(".prop summary", { hasText: "技术" }).click();
     await heightField.fill("200");
     await heightField.blur();
-    await desktop.getByRole("button", { name: "包内预览" }).click();
+    await desktop.getByRole("button", { name: "玩家视角" }).click();
     await previewEdges.first().waitFor();
+    await desktop.getByText("校对工具", { exact: true }).click();
     await desktop.getByLabel("显示控件边界").check();
     assert.equal(await shell.locator(".tzgq-canvas").evaluate((item) => getComputedStyle(item).outlineStyle), "solid");
     assert.equal(await shell.locator(".preview-safe-area").count(), 0);
@@ -341,9 +340,9 @@ try {
     assert(rewardTooltip.y >= rewardIcon.y + rewardIcon.height);
     await detail.getByRole("button", { name: "返回" }).click();
     await desktop.getByRole("button", { name: "编辑", exact: true }).click();
-    await desktop.locator(".editor-tree").getByRole("button", { name: "加页面" }).click();
-    assert.equal(await desktop.locator(".quest-book").getAttribute("data-page-width"), "512");
-    assert.equal(await desktop.locator(".quest-book").getAttribute("data-page-height"), "200");
+    await desktop.locator(".editor-tree").getByRole("button", { name: "+ 新页面" }).click();
+    await assertPageRatio(512, 200);
+    await desktop.getByText("还没有任务，双击画布添加").waitFor();
     await desktop.getByText("此页超过起步尺寸，需实机验证。").waitFor();
     await desktop.getByRole("button", { name: "整行生成" }).click();
     const generator = desktop.getByRole("dialog", { name: "整行生成" });
@@ -354,6 +353,58 @@ try {
     assert.equal(await desktop.locator("[data-quest]").count(), 9);
     await desktop.keyboard.press("Shift+Tab");
     assert.equal(await desktop.locator("[data-quest]").count(), 10);
+    const status = desktop.locator(".save-status");
+    await status.filter({ hasText: "已保存到本浏览器" }).waitFor();
+    await desktop.getByRole("button", { name: /^\d+ 个待修复$/ }).click();
+    await desktop.locator(".issues-list button").first().waitFor();
+    assert(await desktop.locator(".issues-list button").first().evaluate(button => button === document.activeElement));
+
+    await desktop.getByRole("button", { name: "语言", exact: true }).click();
+    await desktop.getByLabel("编辑语言").selectOption("en_US");
+    assert.equal(await desktop.getByLabel("预览语言").inputValue(), "zh_CN");
+    await desktop.getByRole("button", { name: "简易", exact: true }).click();
+    await desktop.reload();
+    assert.equal(await desktop.getByRole("button", { name: "简易", exact: true }).getAttribute("aria-pressed"), "true");
+
+    await desktop.getByText("文件", { exact: true }).click();
+    await desktop.getByRole("button", { name: "新建", exact: true }).click();
+    const create = desktop.getByRole("dialog", { name: "新建项目" });
+    await create.getByLabel("项目名").fill("空白测试");
+    await create.getByRole("button", { name: "新建", exact: true }).click();
+    await desktop.getByText("还没有任务，双击画布添加").waitFor();
+    await desktop.locator(".graph-embedded").dblclick();
+    assert.equal(await desktop.locator("[data-quest]").count(), 1);
+    assert.equal(await desktop.locator(".inspector-quest").getByLabel("ID", { exact: true }).count(), 0);
+    await desktop.getByRole("button", { name: "高级", exact: true }).click();
+    await desktop.locator(".inspector-quest summary", { hasText: "技术" }).click();
+    await desktop.locator(".inspector-quest").getByLabel("ID", { exact: true }).waitFor();
+    const graph = desktop.locator(".graph-embedded");
+    const first = graph.locator("[data-quest]").first();
+    const rect = await graph.boundingBox();
+    const logical = (x, y) => ({ x: rect.x + rect.width * x / 158, y: rect.y + rect.height * y / 120 });
+    const addAt = logical(125, 60);
+    await desktop.mouse.dblclick(addAt.x, addAt.y);
+    assert.equal(await graph.locator("[data-quest]").count(), 2);
+    const origin = logical(79, 60);
+    const destination = logical(62, 60);
+    await desktop.mouse.move(origin.x, origin.y);
+    await desktop.mouse.down();
+    await desktop.mouse.move(destination.x, destination.y, { steps: 5 });
+    await desktop.mouse.up();
+    assert.match(await first.getAttribute("transform"), /translate\(45 43\)/);
+    const handleBounds = await first.locator("[data-port]").boundingBox();
+    await desktop.mouse.move(handleBounds.x + handleBounds.width / 2, handleBounds.y + handleBounds.height / 2);
+    await desktop.mouse.down();
+    await desktop.mouse.move(addAt.x, addAt.y, { steps: 5 });
+    await desktop.mouse.up();
+    assert.equal(await graph.locator("[data-edge]").count(), 1);
+    const areaStart = logical(25, 30);
+    const areaEnd = logical(149, 88);
+    await desktop.mouse.move(areaStart.x, areaStart.y);
+    await desktop.mouse.down();
+    await desktop.mouse.move(areaEnd.x, areaEnd.y, { steps: 5 });
+    await desktop.mouse.up();
+    await desktop.getByText("已选中 2 个节点").waitFor();
     console.log("Responsive canvas, package preview, chapter navigation, shortcuts and download checks passed.");
   } finally {
     await browser.close();
