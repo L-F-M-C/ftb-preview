@@ -12,7 +12,9 @@ export function edgePolyline(
   const from = quests.find((quest) => quest.id === edge.from);
   const to = quests.find((quest) => quest.id === edge.to);
   if (!from || !to) return [];
-  const bend = from.x !== to.x && from.y !== to.y ? [{ x: to.x, y: from.y }] : [];
+  const dx = Math.abs(to.x - from.x);
+  const dy = Math.abs(to.y - from.y);
+  const bend = dx && dy && dx !== dy ? [{ x: to.x, y: from.y }] : [];
   const path = [from, ...(edge.waypoints?.length ? edge.waypoints : bend), to];
   const start = exitFrame(from, path, skin);
   const end = exitFrame(to, [...path].reverse(), skin);

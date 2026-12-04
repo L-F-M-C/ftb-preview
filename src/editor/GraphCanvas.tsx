@@ -1,13 +1,14 @@
+import type { EdgeState } from "../export/contract";
 import { edgePolyline } from "./edgeGeometry";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { pageSafeArea } from "./safeArea";
 import { questShape } from "../schema/quest";
 import { NodeArtwork } from "./NodeArtwork";
-import { NODE_HALF, NODE_SIZE, screenToWorld, viewCamera, zoomAt } from "./geometry";
+import { type Point, NODE_HALF, NODE_SIZE, screenToWorld, viewCamera, zoomAt } from "./geometry";
 import { shownIcon } from "../skin/itemArt";
 import { edgeVisual, nodeVisual } from "./preview";
 import { pointsInMarquee, snapToAxes } from "./editGeometry";
-import { EDGE_COLORS, STROKE } from "../export/raster";
+import { edgeTexture, STROKE } from "../export/raster";
 import { useEditor, selectedIds, currentEdges } from "../store/editorStore";
 
 export function GraphCanvas() {
@@ -238,15 +239,16 @@ export function GraphCanvas() {
             const from = quests.find((quest) => quest.id === edge.from);
             const to = quests.find((quest) => quest.id === edge.to);
             const visual = from && to ? edgeVisual(preview, from.deps, to.deps) : "locked";
-            const color = `rgb(${EDGE_COLORS[visual].slice(0, 3).join(" ")})`;
+
             const selected = selection?.kind === "edge" && selection.index === index;
             return (
               <g key={`${edge.from}-${edge.to}-${index}`}>
+                <EdgeArtwork width={page.width} height={page.height} points={points} state={visual} />
                 <polyline
                   data-edge={`${edge.from}:${edge.to}`}
                   points={points.map((point) => `${point.x},${point.y}`).join(" ")}
                   fill="none"
-                  stroke={color}
+                  stroke={selected ? "#ffffff55" : "transparent"}
                   strokeWidth={selected ? STROKE + 1 : STROKE}
                   strokeLinejoin="miter"
                   strokeLinecap="square"
@@ -331,4 +333,18 @@ export function GraphCanvas() {
       </svg>
     </div>
   );
+}
+
+function EdgeArtwork({ width, height, points, state }: { width: number; height: number; points: Point[]; state: EdgeState }) {
+  const path = points.map(({ x, y }) => `${x},${y}`).join(" ");
+  const sprite = useMemo(() => {
+    if (!path.includes(" ")) return;
+    const vertices = path.split(" ").map(point => { const [x, y] = point.split(",").map(Number); return { x, y }; });
+    const image = edgeTexture(width, height, vertices, state, true);
+    let binary = "";
+    for (const byte of image.bytes) binary += String.fromCharCode(byte);
+    return { ...image, href: `data:image/png;base64,${btoa(binary)}` };
+  }, [width, height, path, state]);
+  return sprite && <image x={sprite.x} y={sprite.y} width={sprite.width} height={sprite.height}
+    preserveAspectRatio="none" href={sprite.href} pointerEvents="none" />;
 }

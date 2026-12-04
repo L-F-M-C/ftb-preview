@@ -16,7 +16,7 @@ it("keeps the generated page and its raster endpoints at 1:1 on both GUI screens
   const { lang } = context();
   const skin = skinView("adrift");
   const { built, files } = await buildPackFiles({ config, lang, skin, identity: newIdentity(), template: loadTemplate(), loadFrame: loadPublicFrame });
-  const layout = JSON.parse(new TextDecoder().decode(files.get("Quests_RP/ui/tzgq/layouts.json")));
+  const layout = JSON.parse(new TextDecoder().decode(files.get("Quests_RP/ui/chest_screen.json")));
   const shell = children(layout.tzgq_quest_book).tzgq_data;
   const route = built.pages.find(page => page.pageId === "route")!;
   const outer = children(shell);
@@ -24,7 +24,9 @@ it("keeps the generated page and its raster endpoints at 1:1 on both GUI screens
   const page = children(graph).page_layer;
   const contents = children(page);
   const png = files.get(`Quests_RP/${contents.edge_0.texture}.png`)!;
-  const compressed = new DataView(png.buffer, png.byteOffset).getUint32(33);
+  const header = new DataView(png.buffer, png.byteOffset);
+  expect([header.getUint32(16), header.getUint32(20)]).toEqual([632, 480]);
+  const compressed = header.getUint32(33);
   const pixels = unzlibSync(png.subarray(41, 41 + compressed));
   for (const [width, height, sidebarWidth, canvasWidth] of [[480, 270, 124, 333], [800, 360, 204, 573]]) {
     const frame = controlRect({ x: 0, y: 0, width, height }, shell);
@@ -39,7 +41,7 @@ it("keeps the generated page and its raster endpoints at 1:1 on both GUI screens
     const end = controlRect(pageFrame, contents.action_3);
     expect(start).toEqual({ x: canvas.x + 19, y: canvas.y + 43, width: 34, height: 34 });
     expect(end).toEqual({ x: canvas.x + 95, y: canvas.y + 23, width: 34, height: 34 });
-    const alpha = (x: number, y: number) => pixels[(y - edge.y) * (158 * 4 + 1) + (x - edge.x) * 4 + 4];
+    const alpha = (x: number, y: number) => pixels[(y - edge.y) * 4 * (632 * 4 + 1) + (x - edge.x) * 16 + 4];
     const startX = start.x + start.width;
     const startY = start.y + start.height / 2;
     const endX = end.x + end.width / 2;

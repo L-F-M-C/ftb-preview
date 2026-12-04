@@ -11,7 +11,7 @@ import { configSource } from "./configJs";
 import { buildChestUi, CHEST_TITLE } from "./chestUi";
 import { buildLayouts } from "./layout";
 import { encodePNG } from "./png";
-import { rasterPolyline } from "./raster";
+import { edgeTexture } from "./raster";
 import { selfCheck } from "./selfCheck";
 import type { ExportIdentity } from "../store/progressMode";
 
@@ -82,7 +82,6 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   putText(files, "Quests_BP/scripts/generated/layout.js", built.source);
   putText(files, "Quests_BP/scripts/generated/chestTitles.js", `export const chestTitle = ${JSON.stringify(CHEST_TITLE)};\n`);
   const uiSource = `${JSON.stringify(buildChestUi(built.pages, new Set(uploads.keys())), null, 2)}\n`;
-  putText(files, "Quests_RP/ui/tzgq/layouts.json", uiSource);
   putText(files, "Quests_RP/ui/chest_screen.json", uiSource);
   putText(files, "Quests_RP/ui/_ui_defs.json", `${JSON.stringify({ ui_defs: ["ui/chest_screen.json"] }, null, 2)}\n`);
   putText(files, "Quests_RP/texts/languages.json", `${JSON.stringify(["en_US", "zh_CN"])}\n`);
@@ -144,8 +143,8 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     page.edges.forEach((edge, index) => {
       const points = edgePolyline(quests, geometry[index] ?? edge, input.skin.id);
       for (const state of EDGE_STATES) {
-        const rgba = rasterPolyline(page.width, page.height, points, state);
-        put(`Quests_RP/textures/tzgq/${edge.texture}_${state}.png`, encodePNG(rgba, page.width, page.height));
+        const texture = edgeTexture(page.width, page.height, points, state);
+        put(`Quests_RP/textures/tzgq/${edge.texture}_${state}.png`, texture.bytes);
       }
     });
   }

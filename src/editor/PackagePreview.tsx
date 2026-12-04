@@ -24,7 +24,7 @@ type Artifact = Awaited<ReturnType<typeof buildPackFiles>> & {
 };
 type Slot = { index: number; label: string; texture?: string; icon?: string };
 let previewTemplate: ReturnType<typeof loadTemplate> | undefined;
-const UI_FILE = "Quests_RP/ui/tzgq/layouts.json";
+const UI_FILE = "Quests_RP/ui/chest_screen.json";
 
 export function PackagePreview({ reference }: { reference: string | null }) {
   const state = useEditor();

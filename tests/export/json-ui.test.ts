@@ -43,7 +43,7 @@ describe("json ui", () => {
       template: loadTemplate(), loadFrame: loadPublicFrame };
     await expect(buildPackFiles(input)).rejects.toThrow(/ready.*安全区/);
     const { built, files } = await buildPackFiles(input, true);
-    const layouts = JSON.parse(new TextDecoder().decode(files.get("Quests_RP/ui/tzgq/layouts.json")));
+    const layouts = JSON.parse(new TextDecoder().decode(files.get("Quests_RP/ui/chest_screen.json")));
     const key = `tzgq_page_${built.pages[0].layoutId}`;
     const page = layouts.tzgq_quest_book.controls[0].tzgq_data.controls.find((group: Record<string, UiControl>) => group[key])[key];
     const layer = page.controls.find((group: Record<string, UiControl>) => group.graph).graph.controls[0].page_layer;

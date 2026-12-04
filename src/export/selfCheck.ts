@@ -50,9 +50,6 @@ export function selfCheck(files: Map<string, Uint8Array>, requiredPng: string[])
   }
   const layouts = readLayouts(text("Quests_BP/scripts/generated/layout.js"), errors);
   errors.push(...checkChestUi(files, layouts));
-  if (text("Quests_RP/ui/tzgq/layouts.json") !== text("Quests_RP/ui/chest_screen.json")) {
-    errors.push("layouts.json 与游戏入口 chest_screen.json 内容不一致");
-  }
   const have = new Set([...files.keys()].filter((path) => path.startsWith("Quests_RP/textures/tzgq/")));
   for (const texture of requiredPng) {
     if (!have.has(`Quests_RP/${texture}`)) errors.push(`缺少素材 ${texture}`);

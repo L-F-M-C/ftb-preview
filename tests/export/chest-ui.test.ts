@@ -11,7 +11,7 @@ it("exports the native chest route and rejects a swapped fixed container slot", 
     loadFrame: loadPublicFrame, template: loadTemplate(),
   });
   expect(files.has("Quests_RP/ui/server_form.json")).toBe(false);
-  expect(files.get("Quests_RP/ui/tzgq/layouts.json")).toEqual(files.get("Quests_RP/ui/chest_screen.json"));
+  expect(files.has("Quests_RP/ui/tzgq/layouts.json")).toBe(false);
   const rp = JSON.parse(new TextDecoder().decode(files.get("Quests_RP/manifest.json")));
   expect(rp.capabilities).toEqual(["pbr"]);
   const entityPath = "Quests_BP/entities/quest_book_view.json";
