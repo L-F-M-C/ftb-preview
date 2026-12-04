@@ -52,6 +52,14 @@ it("exports the native chest route and rejects a swapped fixed container slot", 
   const required = [...files.keys()].filter(name => name.startsWith("Quests_RP/textures/tzgq/") && name.endsWith(".png"))
     .map(name => name.slice("Quests_RP/".length));
   expect(selfCheck(files, required).join("\n")).toMatch(/chest_screen.json.*按钮槽 2 无效/);
+  container.controls.push({ test_a: { collection_index: 0, bindings: [{
+    target_property_name: "#visible", source_property_name: "(not ((#hover_text - '|detail:fixture|') = #hover_text))",
+  }] } });
+  container.controls.push({ test_b: { collection_index: 0, bindings: [{
+    target_property_name: "#visible", source_property_name: "(not ((#hover_text - '|detail:fixture|panel:01|') = #hover_text))",
+  }] } });
+  files.set(path, new TextEncoder().encode(JSON.stringify(ui)));
+  expect(selfCheck(files, required).join("\n")).toMatch(/页签标记存在子串冲突.*test_a.*test_b/);
   entity["minecraft:entity"].description.is_summonable = false;
   files.set(entityPath, new TextEncoder().encode(JSON.stringify(entity)));
   expect(selfCheck(files, required).join("\n")).toMatch(/quest_book_view.json.*必须允许脚本召唤/);

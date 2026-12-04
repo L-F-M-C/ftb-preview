@@ -27,6 +27,27 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
   const matches = Array.isArray(routes) ? routes.filter(route => route.$screen_content === "chest.tzgq_quest_book") : [];
   const shell = doc.tzgq_quest_book?.controls?.[0]?.tzgq_data as UiControl | undefined;
   const controls = new Map(children(shell));
+  const markers: { text: string; name: string }[] = [];
+  function collectMarkers(parent: UiControl | undefined, prefix = "") {
+    for (const [name, control] of children(parent)) {
+      const qualified = prefix + name;
+      if (control.collection_index === 0) for (const binding of control.bindings ?? []) {
+        if (binding.target_property_name !== "#visible") continue;
+        for (const match of (binding.source_property_name ?? "").matchAll(/'((?:page:|[|]detail:)[^']+)'/g)) {
+          markers.push({ text: match[1], name: qualified });
+        }
+      }
+      collectMarkers(control, qualified + "/");
+    }
+  }
+  collectMarkers(shell);
+  for (const [index, marker] of markers.entries()) {
+    for (const other of markers.slice(index + 1)) {
+      if (marker.text.includes(other.text) || other.text.includes(marker.text)) {
+        fail(`页签标记存在子串冲突：${marker.name} (${marker.text}) / ${other.name} (${other.text})`);
+      }
+    }
+  }
   const script = new TextDecoder().decode(files.get("Quests_BP/scripts/generated/chestTitles.js"));
   if (doc.namespace !== "chest" || matches.length !== 1 ||
       matches[0].requires !== `($new_container_title = '${CHEST_TITLE}')` ||
