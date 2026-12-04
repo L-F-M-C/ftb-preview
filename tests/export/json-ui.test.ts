@@ -48,7 +48,7 @@ describe("json ui", () => {
     const page = layouts.tzgq_quest_book.controls[0].tzgq_data.controls.find((group: Record<string, UiControl>) => group[key])[key];
     const layer = page.controls.find((group: Record<string, UiControl>) => group.graph).graph.controls[0].page_layer;
     expect(layer).toMatchObject({ clips_children: true, size: [220, 220] });
-    expect(layer.controls[0].action_1.offset[0]).toBe(-7);
+    expect(layer.controls.find((group: Record<string, UiControl>) => group.action_1).action_1.offset[0]).toBe(-7);
   });
 
   it("blocks an undefined control, a circular control, legacy slots and invalid nine-slice metadata", async () => {
