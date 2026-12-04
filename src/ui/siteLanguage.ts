@@ -1,6 +1,8 @@
 import { useEditor } from "../store/editorStore";
 
 const english: Record<string, string> = {
+  "打开实机对照样本": "Open in-game comparison sample",
+  "下载实机原包": "Download original test pack",
   "树状分支": "Tree branches",
   "正在恢复本地项目…": "Restoring local project…",
   "编辑面板": "Editor panels",

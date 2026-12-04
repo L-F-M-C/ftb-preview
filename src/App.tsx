@@ -1,3 +1,4 @@
+import { publicUrl } from "./publicUrl";
 import { uiText } from "./ui/siteLanguage";
 import { DEFAULT_SIMULATION, type Simulation } from "./editor/guiLayout";
 import { pageEdges } from "./schema/edges";
@@ -168,6 +169,14 @@ function TopBar() {
           <summary title={name}>{name}</summary>
           <div>
             <Field label={uiText("重命名项目")} value={name} onCommit={setName} />
+            <button type="button" className="tree-btn" onClick={(event) => {
+              event.currentTarget.closest("details")?.removeAttribute("open");
+              setMore(false);
+              void createProject("实机对照样本");
+            }}>{uiText("打开实机对照样本")}</button>
+            <a className="tree-btn" href={publicUrl("downloads/tzgq-tree-preview.mcaddon")} download>
+              {uiText("下载实机原包")}
+            </a>
             {projects.filter((project) => project.id !== projectId).map((project) =>
               <button key={project.id} className="tree-btn" onClick={(event) => {
                 event.currentTarget.closest("details")?.removeAttribute("open");

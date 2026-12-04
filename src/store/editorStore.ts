@@ -71,7 +71,7 @@ type EditorState = {
   boot: () => Promise<void>;
   dismissGuide: () => void;
   selectProject: (id: string) => Promise<void>;
-  createProject: () => Promise<void>;
+  createProject: (name?: string) => Promise<void>;
   duplicate: () => Promise<void>;
   removeProject: () => Promise<void>;
   undo: () => void;
@@ -348,11 +348,11 @@ export const useEditor = create<EditorState>((set, get) => {
         guide: shouldShowImportGuide({ dismissed: row.dismissedGuide, blobCount, publicAssets: get().publicAssets }),
       });
     },
-    async createProject() {
+    async createProject(name = "未命名项目") {
       const id = crypto.randomUUID();
       const config = loadSampleConfig();
-      await db.projects.add(rowFrom(id, "未命名项目", config, sampleLang));
-      set({ projects: [...get().projects, { id, name: "未命名项目" }] });
+      await db.projects.add(rowFrom(id, name, config, sampleLang));
+      set({ projects: [...get().projects, { id, name }] });
       await get().selectProject(id);
     },
     async duplicate() {
@@ -763,7 +763,7 @@ async function openEditor() {
   if (!rows.length) {
     const id = crypto.randomUUID();
     const config = loadSampleConfig();
-    await db.projects.add(rowFrom(id, "远征示例", config, sampleLang));
+    await db.projects.add(rowFrom(id, "实机对照样本", config, sampleLang));
     rows = await db.projects.toArray();
   }
   useEditor.setState({ projects: rows.map((row) => ({ id: row.id, name: row.name })), publicAssets: true });
