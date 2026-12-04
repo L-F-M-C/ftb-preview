@@ -14,9 +14,8 @@ export function computeGuiLayout(resolution: Size, guiScale: GuiScale, shell: Si
 }
 
 export function simulationMetrics(area: Size, resolution: Size, guiScale: GuiScale, page: Size) {
-  // A simulated player's GUI setting stays fixed when the quest book changes pages.
-  const deviceScale = computeGuiLayout(resolution, guiScale, { width: 480, height: 270 }).scale as Exclude<GuiScale, "auto">;
-  const gui = computeGuiLayout(resolution, deviceScale, { width: (page.width + 15) / .75 + 16, height: page.height + 73 });
+  // Automatic preview fits the actual page into the quest book's canvas.
+  const gui = computeGuiLayout(resolution, guiScale, { width: (page.width + 15) / .75 + 16, height: page.height + 73 });
   const displayScale = Math.min(area.width / resolution.width, area.height / resolution.height, 1);
   return { gui, displayScale, pixelsPerUnit: gui.scale * displayScale };
 }

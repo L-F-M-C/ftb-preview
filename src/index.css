@@ -1094,12 +1094,6 @@ dialog.modal-root[open] {
   image-rendering: pixelated;
 }
 
-.quest-safe-boundary {
-  fill: none;
-  stroke: #a0afc6;
-  stroke-dasharray: 4 4;
-  pointer-events: none;
-}
 
 .canvas-content:has(.quest-book) .quest-book {
   position: static;
@@ -1137,12 +1131,4 @@ dialog.modal-root[open] {
   white-space: normal;
   overflow-wrap: anywhere;
   image-rendering: pixelated;
-}
-
-.preview-safe-area {
-  position: absolute;
-  box-sizing: border-box;
-  border: 0.5px dashed #9aa9ba;
-  pointer-events: none;
-  z-index: 10;
 }

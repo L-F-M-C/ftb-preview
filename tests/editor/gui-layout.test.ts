@@ -1,5 +1,3 @@
-import { pageViewport } from "../../src/editor/canvasFit";
-import { visibleSafeArea } from "../../src/editor/safeArea";
 import { expect, it } from "vitest";
 import { computeGuiLayout, simulationMetrics } from "../../src/editor/guiLayout";
 import { screenSize } from "../../src/editor/geometry";
@@ -24,16 +22,14 @@ it("fits auto at the largest supported integer and reports overflow", () => {
   expect(computeGuiLayout({ width: 3840, height: 2160 }, "auto", shell).scale).toBe(4);
 });
 
-it("keeps GUI magnification constant across compact and crowded wide pages", () => {
+it("fits each page in auto mode and reports clipping for a forced scale", () => {
   const viewport = { width: 1200, height: 800 };
   const screen = { width: 1920, height: 1080 };
   const route = { width: 158, height: 120 };
   const wide = { width: 512, height: 200 };
   const small = simulationMetrics(viewport, screen, "auto", route);
   const large = simulationMetrics(viewport, screen, "auto", wide);
-  expect(small.pixelsPerUnit).toBe(large.pixelsPerUnit);
-  expect(large.gui).toMatchObject({ scale: 4, maxScale: 2, fits: false });
-  expect(visibleSafeArea(wide, pageViewport(wide, large.gui.screen)).width).toBeLessThan(512);
-  expect(pageViewport(route, small.gui.screen)).toEqual({ x: 0, y: 0, width: 158, height: 120 });
-  expect(simulationMetrics(viewport, screen, 2, wide).gui.fits).toBe(true);
+  expect(small.gui).toMatchObject({ scale: 4, fits: true });
+  expect(large.gui).toMatchObject({ scale: 2, maxScale: 2, fits: true });
+  expect(simulationMetrics(viewport, screen, 4, wide).gui.fits).toBe(false);
 });

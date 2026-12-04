@@ -220,9 +220,13 @@ try {
     assert.deepEqual(new Uint8Array(firstEdge.bytes), await pack.file(`Quests_RP/${firstEdge.name}.png`).async("uint8array"));
     await desktop.getByLabel("显示控件边界").check();
     assert.equal(await shell.locator(".tzgq-canvas").evaluate((item) => getComputedStyle(item).outlineStyle), "solid");
-    assert.equal(await shell.locator(".preview-safe-area").count(), 1);
-    assert.equal(await shell.getAttribute("data-package-scale"), "4");
+    assert.equal(await shell.locator(".preview-safe-area").count(), 0);
+    assert.equal(await shell.getAttribute("data-package-scale"), "2");
+    assert.deepEqual(await shell.locator("[data-ui-control=canvas_shade]").boundingBox(),
+      await shell.locator("[data-ui-control=page_layer]").boundingBox());
+    await desktop.getByLabel("GUI 缩放").selectOption("4");
     assert.match(await desktop.locator(".simulation-controls output").textContent(), /放不下/);
+    await desktop.getByLabel("GUI 缩放").selectOption("auto");
     await desktop.getByLabel("显示控件边界").uncheck();
     assert.equal(await shell.locator(".package-node").count(), 23);
     await desktop.setViewportSize({ width: 390, height: 844 });

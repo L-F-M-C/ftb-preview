@@ -183,7 +183,7 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
       if (!Number.isInteger(quest.x) || !Number.isInteger(quest.y)) {
         push({ severity: "error", code: "layout.bounds", message: `任务 ${quest.id} 的坐标必须是整数`, loc: qloc });
       } else if (page && !inPageSafeArea(quest, page)) {
-        push({ severity: "error", code: "layout.margin", message: `任务 ${quest.id} 的底框超出页面 ${page.width}×${page.height} 的安全区`, loc: qloc });
+        push({ severity: "error", code: "layout.margin", message: `任务 ${quest.id} 的底框超出页面 ${page.width}×${page.height} 的边界`, loc: qloc });
       }
       if (QUEST_STATES.some((state) => !resolveFrame(ctx.skin.id, questShape(quest), state))) {
         push({ severity: "error", code: "texture.unknown", message: `形状 ${questShape(quest)} 在当前皮肤里没有底框`, loc: qloc });

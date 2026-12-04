@@ -41,7 +41,7 @@ describe("json ui", () => {
     const settings = context();
     const input = { config, lang: settings.lang, skin: settings.skin, identity: newIdentity(),
       template: loadTemplate(), loadFrame: loadPublicFrame };
-    await expect(buildPackFiles(input)).rejects.toThrow(/ready.*安全区/);
+    await expect(buildPackFiles(input)).rejects.toThrow(/ready.*页面.*边界/);
     const { built, files } = await buildPackFiles(input, true);
     const layouts = JSON.parse(new TextDecoder().decode(files.get("Quests_RP/ui/chest_screen.json")));
     const key = `tzgq_page_${built.pages[0].layoutId}`;

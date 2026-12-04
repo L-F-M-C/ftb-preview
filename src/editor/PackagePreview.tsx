@@ -2,9 +2,8 @@ import { uiText } from "../ui/siteLanguage";
 import { publicUrl } from "../publicUrl";
 import { expandChestTemplates } from "../export/chestTemplates";
 import { useComparison } from "./useComparison";
-import { canvasSize, GUI_SCALES, pageViewport, SCREEN_PRESETS } from "./canvasFit";
+import { canvasSize, GUI_SCALES, SCREEN_PRESETS } from "./canvasFit";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { visibleSafeArea } from "./safeArea";
 import { controlRect } from "./uiLayout";
 import { simulationMetrics, type GuiScale, type Simulation } from "./guiLayout";
 import { edgeVisual, nodeVisual } from "./preview";
@@ -213,8 +212,7 @@ export function PackagePreview({ reference, simulation, setSimulation }: { refer
               transform: `scale(${gui.scale})`,
             }}>
             {drawChildren(control, rect, {
-              artifact, slots, page, text, act, rootData, detailOpen: !!detailEntry, bounds,
-              safe: visibleSafeArea(page, pageViewport(page, gui.screen)),
+              artifact, slots, page, text, act, rootData, detailOpen: !!detailEntry,
             })}
           </div>
           {overlay?.enabled && comparison.url && <img className="screenshot-overlay" src={comparison.url} alt=""
@@ -293,8 +291,6 @@ type Scene = {
   artifact: Artifact;
   slots: Slot[];
   rootData: string;
-  bounds: boolean;
-  safe: Rect;
   detailOpen: boolean;
   page: Artifact["built"]["pages"][number];
   act: (slot: Slot) => void;
@@ -383,9 +379,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
       fallback && <img src={fallback} width={rect.width} height={rect.height} alt="" />}
     {control.type === "label" && <span title={label} style={(name === "description" || name === "name") ? { whiteSpace: "normal", overflowWrap: "anywhere" } : undefined}>{label}</span>}
     {drawChildren(control, rect, scene, slot)}
-    {name === "page_layer" && scene.bounds && <div className="preview-safe-area" style={{
-      left: scene.safe.x, top: scene.safe.y, width: scene.safe.width, height: scene.safe.height,
-    }} />}
+
   </div>;
 }
 

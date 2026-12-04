@@ -35,7 +35,7 @@ function viewportSurfaces(): Record<string, UiControl>[] {
   const shade = "textures/tzgq/chest_panel_shade";
   return [
     { sidebar_shade: { ...image(shade, [8, 23], ["25%", "100% - 31px"]), alpha: 0.8, keep_ratio: false } },
-    { canvas_shade: { ...image(shade, ["25% + 7px", 23], ["75% - 15px", "100% - 31px"]), alpha: 0.8, keep_ratio: false } },
+    { canvas_surround: { ...image(shade, ["25% + 7px", 23], ["75% - 15px", "100% - 31px"]), alpha: 0.23, keep_ratio: false } },
     { sidebar: image("textures/tzgq/start_sidebar", [0, 0], ["25% + 8px", "100%"], 1) },
     { shell: image("textures/tzgq/start_shell", ["25%", 0], ["75%", "100%"], 1) },
     { chapters: { ...label("tzgq.ui.chapters", [8, 5], ["25% - 8px", 14], true), color: [0.137, 0.137, 0.137] } },
@@ -105,8 +105,9 @@ function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>): UiControl 
             ...(usesCenteredPage(page) ? { anchor_from: "center", anchor_to: "center" } : {}),
             type: "collection_panel", collection_name: COLLECTION, clips_children: true,
             controls: [
+              { canvas_shade: { ...image("textures/tzgq/chest_panel_shade", [0, 0], ["100%", "100%"]), alpha: 0.8, keep_ratio: false } },
               ...page.edges.map((edge, index) => ({ [`edge_${index}`]: {
-                ...image(`textures/tzgq/${edge.texture}_${LOCKED}`, [0, 0], [page.width, page.height]),
+                ...image(`textures/tzgq/${edge.texture}_${LOCKED}`, [0, 0], [page.width, page.height], 1),
                 keep_ratio: false, collection_index: page.actions.length + index + 1,
                 bindings: [hover, bind(normalized, "#texture")],
               } })),

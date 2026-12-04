@@ -1,4 +1,4 @@
-import { firstSafeCenter } from "../editor/safeArea";
+import { firstSafeCenter, inPageSafeArea } from "../editor/safeArea";
 import { create } from "zustand";
 import { boxesOverlap } from "../editor/geometry";
 import { arrangePoints, canPlace, chainPoints, pastePoints, WIDE_PAGE } from "../editor/editGeometry";
@@ -442,7 +442,12 @@ export const useEditor = create<EditorState>((set, get) => {
       const ny = Math.round(y);
       if (!Number.isFinite(nx) || !Number.isFinite(ny)) return false;
       const target = quests.find(quest => quest.id === id);
-      if (!target || quests.some(quest => quest.id !== id && boxesOverlap(quest, { ...target, x: nx, y: ny }))) return false;
+      if (!target) return false;
+      const moved = { ...target, x: nx, y: ny };
+      if (!inPageSafeArea(moved, page) || quests.some(quest => quest.id !== id && boxesOverlap(quest, moved))) {
+        get().notifyPlacement();
+        return false;
+      }
       commit(mapQuests(config, campaignId, (quest) => quest.id === id ? { ...quest, x: nx, y: ny } : quest), get().lang);
       return true;
     },

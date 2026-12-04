@@ -36,7 +36,7 @@ describe("package and editing geometry", () => {
     expect(arrangePoints([{ x: 0, y: 4 }, { x: 25, y: 7 }, { x: 100, y: 9 }], "x", true).map(({ x }) => x))
       .toEqual([0, 50, 100]);
     expect(arrangePoints([{ x: 1, y: 1 }, { x: 3, y: 5 }], "y", false).map(({ y }) => y)).toEqual([1, 1]);
-    expect(pastePoints(row, row, page)).toEqual([{ x: 24, y: 74 }, { x: 64, y: 74 }, { x: 104, y: 74 }]);
+    expect(pastePoints(row, row, page)).toEqual([{ x: 17, y: 85 }, { x: 57, y: 85 }, { x: 97, y: 85 }]);
     expect(pastePoints(row, [], { width: 30, height: 30 })).toBeUndefined();
   });
 });

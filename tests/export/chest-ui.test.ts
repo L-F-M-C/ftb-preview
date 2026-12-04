@@ -44,8 +44,14 @@ it("exports the native chest route and rejects a swapped fixed container slot", 
   expect(routes[0].requires).toMatch(/^\(\$new_container_title = '(?:§[0-9a-fr])+'\)$/);
   expect(controls.shell.size).toEqual(["75%", "100%"]);
   expect(controls.sidebar.size).toEqual(["25% + 8px", "100%"]);
-  expect(controls.canvas_shade).toMatchObject({ alpha: 0.8, texture: "textures/tzgq/chest_panel_shade" });
-  expect(controls.sidebar_shade.alpha).toBe(controls.canvas_shade.alpha);
+  expect(controls.canvas_surround).toMatchObject({ alpha: 0.23 });
+  expect(controls.sidebar_shade.alpha).toBe(0.8);
+  const graph = page.controls.find((control: { graph?: unknown }) => control.graph).graph;
+  const { page_layer: layer } = graph.controls[0];
+  expect(layer.size).toEqual([route.width, route.height]);
+  expect(layer.controls[0].canvas_shade).toMatchObject({
+    alpha: 0.8, size: ["100%", "100%"], texture: "textures/tzgq/chest_panel_shade",
+  });
   expect(files.has("Quests_RP/textures/tzgq/chest_panel_shade.json")).toBe(true);
   expect(page.collection_index).toBe(0);
   expect(page.bindings.find((binding: { target_property_name: string }) => binding.target_property_name === "#visible").source_property_name).toContain(`page:${route.layoutId}`);

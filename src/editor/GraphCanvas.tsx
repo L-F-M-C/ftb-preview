@@ -3,8 +3,6 @@ import { simulationMetrics, type Simulation } from "./guiLayout";
 import type { EdgeState } from "../export/contract";
 import { edgePolyline } from "./edgeGeometry";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { visibleSafeArea } from "./safeArea";
-import { pageViewport } from "./canvasFit";
 import { questShape } from "../schema/quest";
 import { NodeArtwork } from "./NodeArtwork";
 import { type Point, frameSize, NODE_HALF, NODE_SIZE, screenToWorld, viewCamera, zoomAt } from "./geometry";
@@ -104,8 +102,7 @@ export function GraphCanvas({ simulation }: { simulation: Simulation }) {
 
   const stageW = stage.w || page.width;
   const stageH = stage.h || page.height;
-  const { gui, pixelsPerUnit: baseScale } = simulationMetrics({ width: stageW, height: stageH }, simulation.resolution, simulation.guiScale, page);
-  const safe = visibleSafeArea(page, pageViewport(page, gui.screen));
+  const { pixelsPerUnit: baseScale } = simulationMetrics({ width: stageW, height: stageH }, simulation.resolution, simulation.guiScale, page);
   const camera = viewCamera(stageW, stageH, page.width, page.height, zoom, pan, baseScale);
 
   const pointOf = (event: { clientX: number; clientY: number }) => {
@@ -233,7 +230,6 @@ export function GraphCanvas({ simulation }: { simulation: Simulation }) {
       <svg width="100%" height="100%" viewBox={`0 0 ${stageW} ${stageH}`} className="quest-map-svg">
         <g transform={`translate(${camera.originX} ${camera.originY}) scale(${camera.scale})`}>
           <rect className="quest-page-boundary" width={page.width} height={page.height} vectorEffect="non-scaling-stroke" />
-          <rect className="quest-safe-boundary" {...safe} vectorEffect="non-scaling-stroke"><title>{uiText("当前模拟下可见的摆放安全区")}</title></rect>
           {edges.map((edge, index) => {
             const waypoints = edge.waypoints?.map((point, pointIndex) =>
               draftPoint?.index === index && draftPoint.point === pointIndex ? draftPoint : point);
