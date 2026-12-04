@@ -79,3 +79,16 @@ it("derives slots from persistent progress on reopen and discards stale confirma
   expect(reopened[23]).toBeUndefined();
   expect(reopened[29]).toBeUndefined();
 });
+
+it("marks a chapter with unclaimed rewards on another page without allocating a new slot", async () => {
+  const source = await readFile(new URL("../../public/template/Quests_BP/scripts/ui/chestSlots.js", import.meta.url), "utf8");
+  const { chestSlots } = await import(
+    /* @vite-ignore */ `data:text/javascript;base64,${Buffer.from(source).toString("base64")}`
+  );
+  const quests = new Map([["other-page", { id: "other-page", chapterId: "start" }]]);
+  const layout = { token: "TZGQ/v1/fixture", actions: [{ kind: "chapter", id: "start" }], edges: [] };
+  expect(chestSlots(layout, quests, () => "claimable", () => "active")).toEqual([
+    { text: "page:fixture" }, { text: "|chapter_claimable|", action: layout.actions[0] },
+  ]);
+  expect(chestSlots(layout, quests, () => "complete", () => "active")[1].text).toBeUndefined();
+});

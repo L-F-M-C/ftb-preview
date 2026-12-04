@@ -97,6 +97,7 @@ function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>): UiControl 
         controls: [
           { page_layer: {
             ...box([0, 0], [page.width, page.height]),
+            ...(page.width <= 200 && page.height <= 120 ? { anchor_from: "center", anchor_to: "center" } : {}),
             type: "collection_panel", collection_name: COLLECTION, clips_children: true,
             controls: [
               ...page.edges.map((edge, index) => ({ [`edge_${index}`]: {
@@ -150,7 +151,12 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, uploaded
       controls.push({ selected: { ...image("textures/tzgq/start_hover", [0, 0], ["100%", "100%"], 2), alpha: 0.2 } });
     }
     controls.push({ icon: image(resolveForeground(icon, uploadedIcons.has(icon)).texture, [4, 4], [12, 12], 3) });
-    controls.push({ caption: label(page.chapterTitles[action.id!] ?? "", [19, 4], ["100% - 22px", 13]) });
+    controls.push({ caption: label(page.chapterTitles[action.id!] ?? "", [19, 4], ["100% - 35px", 13]) });
+    controls.push({ claim_badge: {
+      ...image("textures/tzgq/start_badge_claimable", [-3, 5], [10, 10], 4),
+      anchor_from: "top_right", anchor_to: "top_right", collection_index: slot,
+      bindings: [hover, bind(hasTag("|chapter_claimable|"), "#visible")],
+    } });
   } else {
     controls.push({ background: { ...image("textures/tzgq/start_hover", [0, 0], ["100%", "100%"], 2), alpha: 0.2 } });
     controls.push({ caption: label(kind === "claim_all" ? "tzgq.ui.claim_all_short" : `tzgq.ui.${kind}`, [2, 4], ["100% - 4px", 13], true) });

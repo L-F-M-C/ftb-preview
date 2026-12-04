@@ -36,11 +36,11 @@ it("keeps the generated page and its raster endpoints at 1:1 on both GUI screens
     expect(canvas).toEqual({ x: 7 + sidebarWidth, y: 31, width: canvasWidth, height: height - 73 });
     const pageFrame = controlRect(canvas, page);
     const edge = controlRect(pageFrame, contents.edge_0);
-    expect(edge).toEqual({ x: canvas.x, y: canvas.y, width: 158, height: 120 });
+    expect(edge).toEqual({ x: canvas.x + (canvas.width - 158) / 2, y: canvas.y + (canvas.height - 120) / 2, width: 158, height: 120 });
     const start = controlRect(pageFrame, contents.action_2);
     const end = controlRect(pageFrame, contents.action_3);
-    expect(start).toEqual({ x: canvas.x + 19, y: canvas.y + 43, width: 34, height: 34 });
-    expect(end).toEqual({ x: canvas.x + 95, y: canvas.y + 23, width: 34, height: 34 });
+    expect(start).toEqual({ x: edge.x + 19, y: edge.y + 43, width: 34, height: 34 });
+    expect(end).toEqual({ x: edge.x + 95, y: edge.y + 23, width: 34, height: 34 });
     const alpha = (x: number, y: number) => pixels[(y - edge.y) * 4 * (632 * 4 + 1) + (x - edge.x) * 16 + 4];
     const startX = start.x + start.width;
     const startY = start.y + start.height / 2;

@@ -119,7 +119,11 @@ export function PackagePreview({ reference }: { reference: string | null }) {
           texture: `textures/tzgq/${FRAME_PREFIX}${page.placed[index].shape}_${nodeVisual(state.preview, quest.deps)}` };
       }
       if (action.kind === "chapter" && chapter) {
-        return { index, label: text(chapter.titleKey), icon: chapter.icon };
+        const claimable = campaign.quests.some(quest => quest.chapterId === chapter.id &&
+          nodeVisual(state.preview, quest.deps) === "claimable");
+        return { index, label: text(chapter.titleKey), icon: chapter.icon,
+          data: claimable ? "|chapter_claimable|" : undefined };
+
       }
       return { index, label: text(`tzgq.ui.${action.kind}`) };
     });
@@ -288,7 +292,8 @@ type Scene = {
 
 function drawChildren(control: UiControl, parent: Rect, scene: Scene, slot?: Slot): ReactNode {
   const children = control.controls?.flatMap((group) => Object.entries(group)) ?? [];
-  const caption = children.find(([name]) => name === "caption")?.[1].text;
+  const caption = children.find(([name]) => name === "caption")?.[1].text ??
+    (children.some(([name]) => name === "close_icon") ? "tzgq.ui.close" : undefined);
   return children.map(([name, value]) => drawControl(name, value, parent, scene, slot, caption));
 }
 
@@ -322,10 +327,14 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   if (control.type === "button" && slot) {
     const highlight = control.controls?.[0].highlight;
     const hover = highlight?.texture && scene.artifact.textures.get(highlight.texture);
+    const hoverPanel = highlight?.type === "panel" ? drawControl("reward-tooltip", highlight, rect, scene, slot) : null;
     const buttonStyle = { ...style, "--ui-hover-opacity": highlight?.alpha ?? 1 } as CSSProperties;
+    const tooltipKey = highlight?.controls?.find(group => group.name)?.name.text;
     return <button key={name} type="button" className={`${className} json-ui-button`} data-ui-control={name}
-      style={buttonStyle} disabled={action?.kind === "claim_all" || scene.detailOpen && !!action} aria-label={caption ? scene.text(caption) : slot.label} onClick={() => scene.act(slot)}>
-      {hover && <span className="json-ui-button-hover"><UiTexture texture={hover} width={rect.width} height={rect.height} /></span>}
+      style={buttonStyle} disabled={action?.kind === "claim_all" || scene.detailOpen && !!action} aria-label={caption || tooltipKey ? scene.text((caption ?? tooltipKey)!) : slot.label} onClick={() => scene.act(slot)}>
+      {(hover || hoverPanel) && <span className="json-ui-button-hover">
+        {hover ? <UiTexture texture={hover} width={rect.width} height={rect.height} /> : hoverPanel}
+      </span>}
     </button>;
   }
   const extra = actionIndex !== undefined && action?.kind === "quest" ? " package-node" :

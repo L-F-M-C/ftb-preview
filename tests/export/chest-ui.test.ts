@@ -57,8 +57,14 @@ it("exports the native chest route and rejects a swapped fixed container slot", 
   files.set(path, new TextEncoder().encode(JSON.stringify(ui)));
   expect(selfCheck(files, []).join("\n")).toMatch(/详情槽 500 无效/);
   detailPress.collection_index = route.detailStart! + 1;
+  expect(body.controls.find((group: Record<string, unknown>) => group.close).close.controls
+    .find((group: Record<string, unknown>) => group.close_icon).close_icon.texture).toBe("textures/tzgq/start_close");
+  expect(body.controls.find((group: Record<string, unknown>) => group.description).description.offset[1])
+    .toBeGreaterThan(body.controls.find((group: Record<string, unknown>) => group.goals).goals.offset[1]);
   const first = page.controls.find((group: Record<string, unknown>) => group.sidebar_content)
     .sidebar_content.controls.find((group: Record<string, unknown>) => group.action_0).action_0;
+  expect(first.controls.find((group: Record<string, unknown>) => group.claim_badge).claim_badge
+    .bindings.map((binding: { source_property_name?: string }) => binding.source_property_name).join(" ")).toContain("|chapter_claimable|");
   first.controls.find((group: Record<string, unknown>) => group.press).press.collection_index = 2;
   files.set(path, new TextEncoder().encode(JSON.stringify(ui)));
   const required = [...files.keys()].filter(name => name.startsWith("Quests_RP/textures/tzgq/") && name.endsWith(".png"))
