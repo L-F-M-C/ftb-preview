@@ -24,6 +24,8 @@ it("keeps the generated page and its raster endpoints at 1:1 on both GUI screens
   const route = built.pages.find(page => page.pageId === "route")!;
   const outer = children(shell);
   const book = outer[`tzgq_page_${route.layoutId}`];
+  const wide = built.pages.find(page => page.pageId === "layout_demo")!;
+  expect(outer[`tzgq_page_${wide.layoutId}`].size).toEqual(book.size);
   const graph = children(book).graph;
   const page = children(graph).page_layer;
   const contents = children(page);
@@ -36,13 +38,13 @@ it("keeps the generated page and its raster endpoints at 1:1 on both GUI screens
     const frame = controlRect({ x: 0, y: 0, width, height }, shell);
     expect(frame).toEqual({ x: 8, y: 8, width: width - 16, height: height - 16 });
     const bookFrame = controlRect(frame, book);
-    expect(bookFrame).toEqual({ x: (width - 269) / 2, y: (height - 172) / 2, width: 269, height: 172 });
+    expect(bookFrame).toEqual({ x: (width - 623) / 2, y: (height - 252) / 2, width: 623, height: 252 });
     expect(controlRect(bookFrame, children(book).sidebar)).toEqual({ ...bookFrame, width: 104 });
     const canvas = controlRect(bookFrame, graph);
-    expect(canvas).toEqual({ x: bookFrame.x + 103, y: bookFrame.y + 23, width: 158, height: 120 });
+    expect(canvas).toEqual({ x: bookFrame.x + 103, y: bookFrame.y + 23, width: 512, height: 200 });
     const pageFrame = controlRect(canvas, page);
     const edge = controlRect(pageFrame, contents.edge_0);
-    expect(edge).toEqual(canvas);
+    expect(edge).toEqual({ x: canvas.x + 177, y: canvas.y + 40, width: 158, height: 120 });
     const start = controlRect(pageFrame, contents.action_2);
     const end = controlRect(pageFrame, contents.action_3);
     expect(start).toEqual({ x: edge.x + 19, y: edge.y + 43, width: 34, height: 34 });

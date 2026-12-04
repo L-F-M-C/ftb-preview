@@ -4,7 +4,7 @@ import { buildLayouts } from "../../src/export/layout";
 import { validate } from "../../src/schema/validate";
 import { context, loadSampleConfig } from "../helpers";
 
-it("generates one unique detail marker per quest and reserves 31 slots globally", async () => {
+it("generates one unique detail marker per quest and reserves 37 slots globally", async () => {
   const config = loadSampleConfig();
   const { pages } = await buildLayouts(config);
   const start = Math.max(...pages.map(page => page.actions.length + page.edges.length + 1));
@@ -44,10 +44,12 @@ it("derives slots from persistent progress on reopen and discards stale confirma
   const quest = { conditions: [{ id: "collect", count: 10, type: "collect", consume: true }], rewards: [{ id: "reward" }] };
   const active = { complete: false, conditions: { collect: { count: 3 } }, rewards: {} };
   const incomplete = detailSlots(quest, active, "active", undefined, () => 3);
-  expect(incomplete[5].text).toBe("3/10");
+  expect(incomplete[5].text).toBe("|incomplete|");
+  expect(incomplete[31].text).toBe("3/10");
   expect(incomplete[17]).toBeUndefined();
   const initial = detailSlots(quest, active, "active", undefined, () => 10);
-  expect(initial[5].text).toBe("10/10|ready|");
+  expect(initial[5].text).toBe("|ready|");
+  expect(initial[31].text).toBe("10/10");
   expect(detailSlots(quest, active, "locked", undefined, () => 10)[17]).toBeUndefined();
   const request = initial[17].action;
   const { pending } = detailAction(request, undefined, 1);
@@ -78,7 +80,8 @@ it("derives slots from persistent progress on reopen and discards stale confirma
   expect([...stacks]).toEqual([[0, pageTag], [1, "original graph slot"]]);
   const reopened = detailSlots(quest, claimed, "complete");
   expect(reopened[0].action.kind).toBe("back");
-  expect(reopened[5].text).toBe("10/10|done|");
+  expect(reopened[5].text).toBe("|done|");
+  expect(reopened[31].text).toBe("10/10");
   expect(reopened[11].text).toBe("|claimed|");
   expect(reopened[23]).toBeUndefined();
   expect(reopened[29]).toBeUndefined();

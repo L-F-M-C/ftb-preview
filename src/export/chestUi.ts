@@ -1,4 +1,4 @@
-import { BOOK_EXTRA_HEIGHT, BOOK_SIDEBAR_WIDTH, bookSize } from "../editor/canvasFit";
+import { BOOK_EXTRA_HEIGHT, BOOK_SIDEBAR_WIDTH, bookSize, projectBook } from "../editor/canvasFit";
 import { factorChestDetails } from "./chestTemplates";
 import type { LangPack } from "../schema/lang";
 import { CANVAS_X, CANVAS_Y } from "../editor/geometry";
@@ -42,7 +42,7 @@ function viewportSurfaces(pageHeight: number): Record<string, UiControl>[] {
   ];
 }
 
-export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<string>, language?: LangPack) {
+export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<string>, language: LangPack | undefined, book: ReturnType<typeof projectBook>) {
   const details = pages.flatMap(page => (page.details ?? []).map(({ id, quest }) => ({
     [`tzgq_detail_${id}`]: questDetailUi(quest, id, page.detailStart!, language),
   })));
@@ -67,7 +67,7 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
       controls: [{ tzgq_data: {
         type: "collection_panel", collection_name: COLLECTION, size: ["100% - 16px", "100% - 16px"],
         controls: [
-          ...pages.map(page => ({ [`tzgq_page_${page.layoutId}`]: pageUi(page, uploadedIcons) })),
+          ...pages.map(page => ({ [`tzgq_page_${page.layoutId}`]: pageUi(page, uploadedIcons, book) })),
           ...details,
         ],
       } }],
@@ -75,12 +75,12 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
   };
 }
 
-function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>): UiControl {
+function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book: ReturnType<typeof projectBook>): UiControl {
   const footer = page.placed.filter(({ kind }) => !["chapter", "quest", "close"].includes(kind));
   const sidebar = page.placed.filter(({ kind }) => kind === "chapter");
   const close = page.placed.find(({ kind }) => kind === "close")!;
   const buttonWidth = 100 / footer.length;
-  const frame = bookSize(page, sidebar.length);
+  const frame = bookSize(book, book.chapterCount);
   const sidebarWidth = BOOK_SIDEBAR_WIDTH;
   const canvasX = sidebarWidth + 7;
   return {
@@ -90,8 +90,8 @@ function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>): UiControl 
     collection_index: 0,
     bindings: [details, hover, bind(hasTag(`page:${page.layoutId}`), "#visible"), bind(`(not ${hasTag("|detail:")})`, "#enabled")],
     controls: [
-      ...viewportSurfaces(page.height),
-      { title: { ...label(page.chapterTitleKey, [canvasX, 5], [page.width - 14, 14], true), color: [0.137, 0.137, 0.137] } },
+      ...viewportSurfaces(book.height),
+      { title: { ...label(page.chapterTitleKey, [canvasX, 5], [book.width - 14, 14], true), color: [0.137, 0.137, 0.137] } },
       { sidebar_content: {
         ...box([8, CANVAS_Y], [sidebarWidth - 9, "100% - 31px"]), type: "panel", clips_children: true,
         controls: [
@@ -101,14 +101,15 @@ function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>): UiControl 
         ],
       } },
       { graph: {
-        ...box([canvasX, CANVAS_Y], [page.width, page.height], 2),
+        ...box([canvasX, CANVAS_Y], [book.width, book.height], 2),
         type: "collection_panel", collection_name: COLLECTION, clips_children: true,
         controls: [
+          { canvas_shade: { ...image("textures/tzgq/chest_panel_shade", [0, 0], ["100%", "100%"]), alpha: 0.8, keep_ratio: false } },
           { page_layer: {
-            ...box([0, 0], [page.width, page.height]),
+            ...box([0, 0], [page.width, page.height], 1),
+            anchor_from: "center", anchor_to: "center",
             type: "collection_panel", collection_name: COLLECTION, clips_children: true,
             controls: [
-              { canvas_shade: { ...image("textures/tzgq/chest_panel_shade", [0, 0], ["100%", "100%"]), alpha: 0.8, keep_ratio: false } },
               ...page.edges.map((edge, index) => ({ [`edge_${index}`]: {
                 ...image(`textures/tzgq/${edge.texture}_${LOCKED}`, [0, 0], [page.width, page.height], 1),
                 keep_ratio: false, collection_index: page.actions.length + index + 1,
@@ -124,7 +125,7 @@ function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>): UiControl 
         ],
       } },
       { footer: {
-        ...box([canvasX, CANVAS_Y + page.height], [page.width, 21], 3),
+        ...box([canvasX, CANVAS_Y + book.height], [book.width, 21], 3),
         type: "panel",
         controls: footer.map((action, index) => ({ [`action_${action.index}`]: actionUi(action, page, uploadedIcons,
           [percent(index * buttonWidth), 0], [`${percent(buttonWidth)} - 2px`, 21]) })),

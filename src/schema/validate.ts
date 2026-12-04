@@ -1,5 +1,5 @@
 import { DESCRIPTION_LIMIT, DETAIL_LIMIT, DETAIL_SLOTS, detailName } from "../export/detailUi";
-import { canvasOverflows } from "../editor/canvasFit";
+import { projectBook, canvasOverflows } from "../editor/canvasFit";
 import { QUEST_STATES } from "../export/contract";
 import { resolveFrame, type SkinId } from "../skin/frames";
 import { pageEdges, samePageDepEdges } from "./edges";
@@ -58,6 +58,7 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
     push({ severity: "error", code: "id.duplicate", message: `系列 ID 重复：${id}` });
   }
 
+  const book = projectBook(config.campaigns);
   for (const campaign of config.campaigns) {
     const loc = { campaignId: campaign.id };
     if (ctx.progressModeLocked && ctx.lockedModes && ctx.lockedModes[campaign.id] && ctx.lockedModes[campaign.id] !== campaign.progressMode) {
@@ -199,9 +200,9 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
     for (const chapter of campaign.chapters) {
       for (const [pageIndex, page] of chapter.pages.entries()) {
         const ploc = { campaignId: campaign.id, chapterId: chapter.id, pageId: page.id };
-        const overflows = canvasOverflows(page, campaign.chapters.length);
+        const overflows = canvasOverflows(book, book.chapterCount);
         if (overflows.length) push({ severity: "warning", code: "layout.canvasfit", loc: ploc,
-          message: `页面 ${page.id}（${page.width}×${page.height}）超出画布：` +
+          message: `任务书画布（${book.width}×${book.height}）超出可用空间：` +
             overflows.map(({ width, height, scale, canvas }) =>
               `${width}×${height} / GUI ${scale}（${Math.floor(canvas.width)}×${Math.floor(canvas.height)}）`).join("、"),
         });

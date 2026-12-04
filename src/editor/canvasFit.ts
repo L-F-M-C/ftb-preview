@@ -10,6 +10,18 @@ export const BOOK_EXTRA_WIDTH = BOOK_SIDEBAR_WIDTH + 15;
 export const BOOK_EXTRA_HEIGHT = 52;
 const SCREEN_PADDING = 16;
 
+export function projectBook(campaigns: readonly {
+  chapters: readonly { pages: readonly { width: number; height: number }[] }[];
+}[]) {
+  const chapters = campaigns.flatMap(campaign => campaign.chapters);
+  const pages = chapters.flatMap(chapter => chapter.pages);
+  return {
+    width: Math.max(1, ...pages.map(page => page.width)),
+    height: Math.max(1, ...pages.map(page => page.height)),
+    chapterCount: Math.max(0, ...campaigns.map(campaign => campaign.chapters.length)),
+  };
+}
+
 export function bookSize(page: { width: number; height: number }, chapterCount = 0) {
   return { width: page.width + BOOK_EXTRA_WIDTH, height: Math.max(page.height + BOOK_EXTRA_HEIGHT, 54 + chapterCount * 23) };
 }

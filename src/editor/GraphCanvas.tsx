@@ -1,3 +1,4 @@
+import { projectBook } from "./canvasFit";
 import { uiText } from "../ui/siteLanguage";
 import { simulationMetrics, type Simulation } from "./guiLayout";
 import type { EdgeState } from "../export/contract";
@@ -44,7 +45,7 @@ export function GraphCanvas({ simulation }: { simulation: Simulation }) {
 
   const campaign = config.campaigns.find((entry) => entry.id === campaignId);
   const page = campaign?.chapters.find((entry) => entry.id === chapterId)?.pages.find((entry) => entry.id === pageId);
-  const chapterCount = campaign?.chapters.length ?? 0;
+  const book = projectBook(config.campaigns);
   const quests = campaign?.quests.filter((quest) => quest.chapterId === chapterId && quest.pageId === pageId) ?? [];
   const edges = currentEdges({ config, campaignId, chapterId, pageId });
 
@@ -92,7 +93,7 @@ export function GraphCanvas({ simulation }: { simulation: Simulation }) {
       event.preventDefault();
       const rect = node.getBoundingClientRect();
       const next = Math.max(0.25, Math.min(12, Number((zoom * (event.deltaY < 0 ? 1.15 : 1 / 1.15)).toFixed(3))));
-      const framed = zoomAt(rect.width, rect.height, page.width, page.height, zoom, pan, event.clientX - rect.left, event.clientY - rect.top, next, simulationMetrics(rect, simulation.resolution, simulation.guiScale, page, chapterCount).pixelsPerUnit);
+      const framed = zoomAt(rect.width, rect.height, page.width, page.height, zoom, pan, event.clientX - rect.left, event.clientY - rect.top, next, simulationMetrics(rect, simulation.resolution, simulation.guiScale, book, book.chapterCount).pixelsPerUnit);
       setZoom(framed.zoom, framed.pan);
     };
     node.addEventListener("wheel", onWheel, { passive: false });
@@ -103,7 +104,7 @@ export function GraphCanvas({ simulation }: { simulation: Simulation }) {
 
   const stageW = stage.w || page.width;
   const stageH = stage.h || page.height;
-  const { pixelsPerUnit: baseScale } = simulationMetrics({ width: stageW, height: stageH }, simulation.resolution, simulation.guiScale, page, chapterCount);
+  const { pixelsPerUnit: baseScale } = simulationMetrics({ width: stageW, height: stageH }, simulation.resolution, simulation.guiScale, book, book.chapterCount);
   const camera = viewCamera(stageW, stageH, page.width, page.height, zoom, pan, baseScale);
 
   const pointOf = (event: { clientX: number; clientY: number }) => {

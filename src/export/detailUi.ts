@@ -4,7 +4,8 @@ import type { UiControl } from "./jsonUi";
 import { GENERATED_VANILLA_NAMES } from "../skin/vanilla-icons.generated";
 import { resolveForeground, VANILLA_ICONS } from "../skin/vanilla-icons";
 
-export const DETAIL_SLOTS = 31;
+export const DETAIL_SLOTS = 37;
+export const DETAIL_PROGRESS_START = 31;
 export const DETAIL_LIMIT = 6;
 export const DESCRIPTION_LIMIT = 240;
 export const CHEST_UI_WARNING_BYTES = 1024 * 1024;
@@ -55,9 +56,8 @@ function tooltipButton(actionSlot: number, x: number, y: number, title: string, 
   active.size = [size, size];
   const line: UiControl = { type: "label", text: title, localize: true, max_size: [165, 180], allow_clipping: false };
   const progress: UiControl | undefined = progressSlot === undefined ? undefined : {
-    ...line, text: "#text", localize: false, collection_index: progressSlot,
-    bindings: [details, hover, view(hasTag("/")), view(
-      "(#hover_text - '§f' - '§o' - '§r' - '|done|' - '|pending|' - '|ready|' - '|enabled|')", "#text")],
+    ...line, text: "#tzgq_progress", localize: false, collection_index: progressSlot,
+    bindings: [details, { ...hover, binding_name_override: "#tzgq_progress" }],
   };
   const content = (hint?: string): Record<string, UiControl>[] => [
     { background: { ...image("chest_panel_shade"), texture: VANILLA_TOOLTIP, size: ["100%sm + 8px", "100%sm + 8px"],
@@ -157,7 +157,7 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
               { [`condition_icon_${i}`]: texture("detail_check_incomplete") },
               { [`condition_ready_${i}`]: gate("|ready|", slot, { ...texture("detail_check_ready"), layer: 1 }) },
               { [`condition_done_${i}`]: gate("|done|", slot, { ...texture("start_badge_complete"), layer: 2 }) },
-              { [`condition_target_${i}`]: tooltipButton(d + 17 + i, x, y, `${prefix}.condition.${i}`, "tzgq.ui.detail_click_submit", language, slot) },
+              { [`condition_target_${i}`]: tooltipButton(d + 17 + i, x, y, `${prefix}.condition.${i}`, "tzgq.ui.detail_click_submit", language, d + DETAIL_PROGRESS_START + i) },
             ];
           }),
           ...quest.rewards.slice(0, DETAIL_LIMIT).flatMap((reward, i) => {

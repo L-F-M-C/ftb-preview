@@ -1,6 +1,6 @@
 // Slot data and action selection are derived from the authoritative quest record.
 export function detailSlots(quest, record, state, pending, itemCount = () => 0) {
-  const slots = Array.from({ length: 31 }, () => undefined);
+  const slots = Array.from({ length: 37 }, () => undefined);
   const data = (index, text) => { slots[index] = { text }; };
   const button = (index, kind, entry) => {
     slots[index] = { text: "|enabled|", action: { kind, entry } };
@@ -13,7 +13,8 @@ export function detailSlots(quest, record, state, pending, itemCount = () => 0) 
     const count = consumes && !saved.done && !saved.intent ? Math.min(target, itemCount(entry.itemId)) : saved.count;
     const ready = state === "active" && !saved.done && !saved.intent &&
       (entry.type === "checkmark" || consumes && count >= target);
-    data(5 + i, `${count}/${target}${saved.intent ? "|pending|" : saved.done ? "|done|" : ready ? "|ready|" : ""}`);
+    data(5 + i, saved.intent ? "|pending|" : saved.done ? "|done|" : ready ? "|ready|" : "|incomplete|");
+    data(31 + i, `${count}/${target}`);
     if (!pending && ready) button(17 + i, entry.type === "checkmark" ? "checkmark" : "consume", entry);
   });
   quest.rewards.forEach((entry, i) => {

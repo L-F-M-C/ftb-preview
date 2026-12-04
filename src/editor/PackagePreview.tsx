@@ -2,14 +2,14 @@ import { uiText } from "../ui/siteLanguage";
 import { publicUrl } from "../publicUrl";
 import { expandChestTemplates } from "../export/chestTemplates";
 import { useComparison } from "./useComparison";
-import { GUI_SCALES, SCREEN_PRESETS } from "./canvasFit";
+import { GUI_SCALES, SCREEN_PRESETS, projectBook } from "./canvasFit";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { controlRect } from "./uiLayout";
 import { simulationMetrics, type GuiScale, type Simulation } from "./guiLayout";
 import { edgeVisual, nodeVisual } from "./preview";
 import { buildPackFiles } from "../export/mcaddon";
 import { fetchAsset, loadTemplate } from "../export/loadTemplate";
-import { detailMarker, VANILLA_TOOLTIP } from "../export/detailUi";
+import { DETAIL_PROGRESS_START, detailMarker, VANILLA_TOOLTIP } from "../export/detailUi";
 import { FRAME_PREFIX, LOCKED } from "../export/contract";
 import { type UiControl } from "../export/jsonUi";
 import { skinView } from "../skin/vanilla-icons";
@@ -207,7 +207,8 @@ export function PackagePreview({ reference, simulation, setSimulation }: { refer
         const count = "count" in entry ? entry.count : 1;
         const complete = status === "claimable" || status === "complete";
         const ready = status === "active" && entry.type === "checkmark";
-        addData(d + 5 + i, `${complete ? count : 0}/${count}${complete ? "|done|" : ready ? "|ready|" : ""}`);
+        addData(d + 5 + i, complete ? "|done|" : ready ? "|ready|" : "|incomplete|");
+        addData(d + DETAIL_PROGRESS_START + i, `${complete ? count : 0}/${count}`);
         if (ready) {
           addData(d + 17 + i, "|enabled|", text("tzgq.ui.submit"));
         }
@@ -240,7 +241,8 @@ export function PackagePreview({ reference, simulation, setSimulation }: { refer
       else if (action.kind === "back" || action.kind === "list") state.setDisplay("list");
     };
     if (isControl(control)) {
-      const { gui, displayScale } = simulationMetrics(space, screen, scale, page, campaign.chapters.length);
+      const book = projectBook(config.campaigns);
+      const { gui, displayScale } = simulationMetrics(space, screen, scale, book, book.chapterCount);
       const rect = controlRect({ x: 0, y: 0, ...gui.screen }, control);
       screenStatus = <output>GUI ×{gui.scale} · {Number(gui.screen.width.toFixed(2))} × {Number(gui.screen.height.toFixed(2))} GUI 单位
         {!gui.fits && <strong role="alert"> · 当前分辨率与 GUI 缩放下该页放不下（{gui.maxScale ? `最大 ×${gui.maxScale}` : "无可用倍率"}）</strong>}
@@ -393,8 +395,8 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
         }}>
         {rows.map(([key, row]) => {
           const data = typeof row.collection_index === "number" ? scene.slots[row.collection_index - 1]?.data : undefined;
-          const value = row.text === "#text"
-            ? data?.match(/^\d+\s*\/\s*\d+/)?.[0]
+          const value = row.bindings?.some(binding => binding.binding_name_override === row.text)
+            ? data
             : row.text ? scene.text(row.text) : undefined;
           return value ? <div key={key} style={{ color: row.color && `rgb(${row.color.map(channel => 255 * channel).join(" ")})` }}>{value}</div> : null;
         })}

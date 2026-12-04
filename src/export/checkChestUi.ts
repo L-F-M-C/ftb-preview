@@ -67,9 +67,11 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
           binding.source_property_name?.includes(`'page:${id}'`))) fail(`${name} 缺少页签绑定`);
     const graph = new Map(children(root)).get("graph");
     const layer = new Map(children(graph)).get("page_layer");
+    const sharedSize = [...controls].find(([key]) => key.startsWith("tzgq_page_"))?.[1].size;
     if (root?.anchor_from !== "center" || root.anchor_to !== "center" ||
-        !graph?.size || !layer?.size || graph.size.some((size, axis) => size !== layer.size![axis])) {
-      fail(`${name} 的外框必须居中，且画布必须与页面同尺寸`);
+        !graph?.size || !layer?.size || root.size?.some((size, axis) => size !== sharedSize?.[axis]) ||
+        graph.size.some((size, axis) => Number(size) < Number(layer.size![axis]))) {
+      fail(`${name} 的外框尺寸必须与其他页一致，且画布必须容纳页面`);
     }
     const clicks = new Set<number>();
     const edges = new Set<number>();

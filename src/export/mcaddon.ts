@@ -1,3 +1,4 @@
+import { projectBook } from "../editor/canvasFit";
 import { isPng, isUploadIconId } from "../skin/uploads";
 import { PANEL_TEXTURES, resolveFrame, resolveNodeHover, resolvePanelTexture, resolveStateIcon } from "../skin/frames";
 import JSZip from "jszip";
@@ -88,7 +89,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     en_US: { ...parseLang(enTemplate), ...input.lang.en_US },
     zh_CN: { ...parseLang(zhTemplate), ...input.lang.zh_CN },
   });
-  const chestUi = buildChestUi(built.pages, new Set(uploads.keys()), detailLang);
+  const chestUi = buildChestUi(built.pages, new Set(uploads.keys()), detailLang, projectBook(input.config.campaigns));
   const uiSource = `${JSON.stringify(chestUi)}\n`;
   const groups = chestUi.tzgq_quest_book.controls[0].tzgq_data.controls;
   const bytes = (part: string) => new TextEncoder().encode(part).length;
