@@ -1,4 +1,5 @@
 export const DETAIL_MARKER = "|detail:5a18e901|panel:01|";
+const CLAIMED_PROPERTY = "tzgq:detail_prototype_claimed";
 export const SLOTS = { data: 16, claim: 17, back: 18 };
 
 export function isPrototypeTask(view, action) {
@@ -11,6 +12,7 @@ function detailData(view) {
 }
 
 export function writeDetail(view, ItemStack, buttonType) {
+  view.prototypeClaimed = view.player.getDynamicProperty(CLAIMED_PROPERTY) === true;
   const data = new ItemStack(buttonType, 1);
   data.nameTag = detailData(view);
   put(view.container, SLOTS.data, data);
@@ -42,7 +44,7 @@ export function pollDetail(view, ItemStack, buttonType, clearButtons) {
   if (!view.prototypeClaimed && clicked(SLOTS.claim)) {
     clearButtons(view.player);
     // This probe changes the display state only. It cannot grant items or XP.
-    view.prototypeClaimed = true;
+    view.player.setDynamicProperty(CLAIMED_PROPERTY, true);
     writeDetail(view, ItemStack, buttonType);
     return true;
   }

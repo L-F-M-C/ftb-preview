@@ -88,13 +88,13 @@ for (const [pack, ids] of [
 ] as const) {
   pack.header.name = "TZGQ Chest Detail Prototype";
   pack.header.uuid = ids[0];
-  pack.header.version = [1, 0, 2];
+  pack.header.version = [1, 0, 3];
   pack.modules.forEach((module: { uuid: string; version: number[] }, i: number) => {
     module.uuid = ids[i + 1];
-    module.version = [1, 0, 2];
+    module.version = [1, 0, 3];
   });
 }
-Object.assign(bp.dependencies.find((dep: { uuid?: string }) => dep.uuid === oldRpId), { uuid: rp.header.uuid, version: [1, 0, 2] });
+Object.assign(bp.dependencies.find((dep: { uuid?: string }) => dep.uuid === oldRpId), { uuid: rp.header.uuid, version: [1, 0, 3] });
 putJson(bpPath, bp);
 putJson(rpPath, rp);
 

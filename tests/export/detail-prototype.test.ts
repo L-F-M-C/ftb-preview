@@ -18,7 +18,12 @@ it("restores intercepted graph buttons and returns without rewriting the graph",
     getItem: (slot: number) => stacks.get(slot),
     setItem: vi.fn((slot: number, stack?: Stack) => stack ? stacks.set(slot, stack) : stacks.delete(slot)),
   };
-  const view = { container, prototypePage: page, slots: [{}, { action: { kind: "next" } }], player: {} };
+  const saved = new Map<string, boolean>();
+  const player = {
+    getDynamicProperty: (key: string) => saved.get(key),
+    setDynamicProperty: (key: string, value: boolean) => saved.set(key, value),
+  };
+  const view = { container, prototypePage: page, slots: [{}, { action: { kind: "next" } }], player };
   const clear = vi.fn();
   writeDetail(view, Stack, button);
   expect(stacks.get(0)?.nameTag).toBe("page:abc" + DETAIL_MARKER);
@@ -41,4 +46,10 @@ it("restores intercepted graph buttons and returns without rewriting the graph",
   expect([...stacks.keys()]).toEqual([0, 1]);
   expect(container.setItem.mock.calls.some(([slot]) => slot === 1)).toBe(false);
   expect(pollDetail(view, Stack, button, clear)).toBe(false);
+
+  // A newly opened chest has a fresh view but the same player properties.
+  writeDetail({ container, prototypePage: page, player }, Stack, button);
+  expect(stacks.get(SLOTS.data)?.nameTag).toBe("|progress:4/10|claimed|");
+  expect(stacks.has(SLOTS.claim)).toBe(false);
+  expect(stacks.get(SLOTS.back)?.amount).toBe(2);
 });
