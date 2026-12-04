@@ -199,7 +199,7 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
     for (const chapter of campaign.chapters) {
       for (const [pageIndex, page] of chapter.pages.entries()) {
         const ploc = { campaignId: campaign.id, chapterId: chapter.id, pageId: page.id };
-        const overflows = canvasOverflows(page);
+        const overflows = canvasOverflows(page, campaign.chapters.length);
         if (overflows.length) push({ severity: "warning", code: "layout.canvasfit", loc: ploc,
           message: `页面 ${page.id}（${page.width}×${page.height}）超出画布：` +
             overflows.map(({ width, height, scale, canvas }) =>

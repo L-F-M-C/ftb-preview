@@ -1,4 +1,4 @@
-import { usesCenteredPage } from "../editor/canvasFit";
+import { BOOK_EXTRA_HEIGHT, BOOK_SIDEBAR_WIDTH, bookSize } from "../editor/canvasFit";
 import { factorChestDetails } from "./chestTemplates";
 import type { LangPack } from "../schema/lang";
 import { CANVAS_X, CANVAS_Y } from "../editor/geometry";
@@ -31,14 +31,14 @@ const clickMappings = ["button.menu_select", "button.menu_ok"].map((from_button_
 export const CHEST_TITLE = "§r§0§f§d§r";
 const percent = (value: number) => `${Number(value.toFixed(6))}%`;
 
-function viewportSurfaces(): Record<string, UiControl>[] {
+function viewportSurfaces(pageHeight: number): Record<string, UiControl>[] {
   const shade = "textures/tzgq/chest_panel_shade";
+  const sidebar = BOOK_SIDEBAR_WIDTH;
   return [
-    { sidebar_shade: { ...image(shade, [8, 23], ["25%", "100% - 31px"]), alpha: 0.8, keep_ratio: false } },
-    { canvas_surround: { ...image(shade, ["25% + 7px", 23], ["75% - 15px", "100% - 31px"]), alpha: 0.23, keep_ratio: false } },
-    { sidebar: image("textures/tzgq/start_sidebar", [0, 0], ["25% + 8px", "100%"], 1) },
-    { shell: image("textures/tzgq/start_shell", ["25%", 0], ["75%", "100%"], 1) },
-    { chapters: { ...label("tzgq.ui.chapters", [8, 5], ["25% - 8px", 14], true), color: [0.137, 0.137, 0.137] } },
+    { sidebar_shade: { ...image(shade, [8, 23], [sidebar, "100% - 31px"]), alpha: 0.8, keep_ratio: false } },
+    { sidebar: image("textures/tzgq/start_sidebar", [0, 0], [sidebar + 8, "100%"], 1) },
+    { shell: image("textures/tzgq/start_shell", [sidebar, 0], [`100% - ${sidebar}px`, pageHeight + BOOK_EXTRA_HEIGHT], 1) },
+    { chapters: { ...label("tzgq.ui.chapters", [8, 5], [sidebar - 8, 14], true), color: [0.137, 0.137, 0.137] } },
   ];
 }
 
@@ -67,7 +67,6 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
       controls: [{ tzgq_data: {
         type: "collection_panel", collection_name: COLLECTION, size: ["100% - 16px", "100% - 16px"],
         controls: [
-          ...viewportSurfaces(),
           ...pages.map(page => ({ [`tzgq_page_${page.layoutId}`]: pageUi(page, uploadedIcons) })),
           ...details,
         ],
@@ -81,15 +80,20 @@ function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>): UiControl 
   const sidebar = page.placed.filter(({ kind }) => kind === "chapter");
   const close = page.placed.find(({ kind }) => kind === "close")!;
   const buttonWidth = 100 / footer.length;
+  const frame = bookSize(page, sidebar.length);
+  const sidebarWidth = BOOK_SIDEBAR_WIDTH;
+  const canvasX = sidebarWidth + 7;
   return {
-    ...box([0, 0], ["100%", "100%"], 2),
+    ...box([0, 0], [frame.width, frame.height], 2),
+    anchor_from: "center", anchor_to: "center",
     type: "collection_panel", collection_name: COLLECTION,
     collection_index: 0,
     bindings: [details, hover, bind(hasTag(`page:${page.layoutId}`), "#visible"), bind(`(not ${hasTag("|detail:")})`, "#enabled")],
     controls: [
-      { title: { ...label(page.chapterTitleKey, ["25% + 7px", 5], ["75% - 29px", 14], true), color: [0.137, 0.137, 0.137] } },
+      ...viewportSurfaces(page.height),
+      { title: { ...label(page.chapterTitleKey, [canvasX, 5], [page.width - 14, 14], true), color: [0.137, 0.137, 0.137] } },
       { sidebar_content: {
-        ...box([8, CANVAS_Y], ["25% - 9px", "100% - 31px"]), type: "panel", clips_children: true,
+        ...box([8, CANVAS_Y], [sidebarWidth - 9, "100% - 31px"]), type: "panel", clips_children: true,
         controls: [
           { campaign: label(page.campaignTitleKey, [3, 4], ["100% - 6px", 18]) },
           ...sidebar.map((action, index) => ({ [`action_${action.index}`]: actionUi(action, page, uploadedIcons,
@@ -97,12 +101,11 @@ function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>): UiControl 
         ],
       } },
       { graph: {
-        ...box(["25% + 7px", CANVAS_Y], ["75% - 15px", "100% - 57px"], 2),
+        ...box([canvasX, CANVAS_Y], [page.width, page.height], 2),
         type: "collection_panel", collection_name: COLLECTION, clips_children: true,
         controls: [
           { page_layer: {
             ...box([0, 0], [page.width, page.height]),
-            ...(usesCenteredPage(page) ? { anchor_from: "center", anchor_to: "center" } : {}),
             type: "collection_panel", collection_name: COLLECTION, clips_children: true,
             controls: [
               { canvas_shade: { ...image("textures/tzgq/chest_panel_shade", [0, 0], ["100%", "100%"]), alpha: 0.8, keep_ratio: false } },
@@ -121,8 +124,8 @@ function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>): UiControl 
         ],
       } },
       { footer: {
-        ...box(["25% + 7px", -8], ["75% - 15px", 21], 3),
-        type: "panel", anchor_from: "bottom_left", anchor_to: "bottom_left",
+        ...box([canvasX, CANVAS_Y + page.height], [page.width, 21], 3),
+        type: "panel",
         controls: footer.map((action, index) => ({ [`action_${action.index}`]: actionUi(action, page, uploadedIcons,
           [percent(index * buttonWidth), 0], [`${percent(buttonWidth)} - 2px`, 21]) })),
       } },

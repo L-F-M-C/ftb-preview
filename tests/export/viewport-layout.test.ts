@@ -23,7 +23,8 @@ it("keeps the generated page and its raster endpoints at 1:1 on both GUI screens
   const shell = children(layout.tzgq_quest_book).tzgq_data;
   const route = built.pages.find(page => page.pageId === "route")!;
   const outer = children(shell);
-  const graph = children(outer[`tzgq_page_${route.layoutId}`]).graph;
+  const book = outer[`tzgq_page_${route.layoutId}`];
+  const graph = children(book).graph;
   const page = children(graph).page_layer;
   const contents = children(page);
   const png = files.get(`Quests_RP/${contents.edge_0.texture}.png`)!;
@@ -31,15 +32,17 @@ it("keeps the generated page and its raster endpoints at 1:1 on both GUI screens
   expect([header.getUint32(16), header.getUint32(20)]).toEqual([632, 480]);
   const compressed = header.getUint32(33);
   const pixels = unzlibSync(png.subarray(41, 41 + compressed));
-  for (const [width, height, sidebarWidth, canvasWidth] of [[480, 270, 124, 333], [800, 360, 204, 573]]) {
+  for (const [width, height] of [[480, 270], [800, 360]]) {
     const frame = controlRect({ x: 0, y: 0, width, height }, shell);
     expect(frame).toEqual({ x: 8, y: 8, width: width - 16, height: height - 16 });
-    expect(controlRect(frame, outer.sidebar)).toEqual({ x: 8, y: 8, width: sidebarWidth, height: height - 16 });
-    const canvas = controlRect(frame, graph);
-    expect(canvas).toEqual({ x: 7 + sidebarWidth, y: 31, width: canvasWidth, height: height - 73 });
+    const bookFrame = controlRect(frame, book);
+    expect(bookFrame).toEqual({ x: (width - 269) / 2, y: (height - 172) / 2, width: 269, height: 172 });
+    expect(controlRect(bookFrame, children(book).sidebar)).toEqual({ ...bookFrame, width: 104 });
+    const canvas = controlRect(bookFrame, graph);
+    expect(canvas).toEqual({ x: bookFrame.x + 103, y: bookFrame.y + 23, width: 158, height: 120 });
     const pageFrame = controlRect(canvas, page);
     const edge = controlRect(pageFrame, contents.edge_0);
-    expect(edge).toEqual({ x: canvas.x + (canvas.width - 158) / 2, y: canvas.y + (canvas.height - 120) / 2, width: 158, height: 120 });
+    expect(edge).toEqual(canvas);
     const start = controlRect(pageFrame, contents.action_2);
     const end = controlRect(pageFrame, contents.action_3);
     expect(start).toEqual({ x: edge.x + 19, y: edge.y + 43, width: 34, height: 34 });

@@ -221,9 +221,22 @@ try {
     await desktop.getByLabel("显示控件边界").check();
     assert.equal(await shell.locator(".tzgq-canvas").evaluate((item) => getComputedStyle(item).outlineStyle), "solid");
     assert.equal(await shell.locator(".preview-safe-area").count(), 0);
-    assert.equal(await shell.getAttribute("data-package-scale"), "2");
-    assert.deepEqual(await shell.locator("[data-ui-control=canvas_shade]").boundingBox(),
-      await shell.locator("[data-ui-control=page_layer]").boundingBox());
+    assert.equal(await shell.getAttribute("data-package-scale"), "3");
+    const assertCanvasFillsBook = async (pageWidth, pageHeight) => {
+      const canvas = shell.locator(".tzgq-canvas");
+      assert.deepEqual(await shell.locator("[data-ui-control=canvas_shade]").boundingBox(), await canvas.boundingBox());
+      assert.deepEqual(await shell.locator("[data-ui-control=page_layer]").boundingBox(), await canvas.boundingBox());
+      assert.deepEqual(await canvas.evaluate(element => [element.offsetWidth, element.offsetHeight]), [pageWidth, pageHeight]);
+      assert.deepEqual(await canvas.evaluate(element => {
+        const footer = element.parentElement.querySelector("[data-ui-control=footer]");
+        return [footer.offsetLeft - element.offsetLeft, footer.offsetTop - element.offsetTop - element.offsetHeight];
+      }), [0, 0]);
+    };
+    await assertCanvasFillsBook(512, 200);
+    await desktop.getByRole("button", { name: "route", exact: true }).click();
+    await assertCanvasFillsBook(158, 120);
+    assert.equal(await shell.getAttribute("data-package-scale"), "4");
+    await desktop.getByRole("button", { name: "layout_demo", exact: true }).click();
     await desktop.getByLabel("GUI 缩放").selectOption("4");
     assert.match(await desktop.locator(".simulation-controls output").textContent(), /放不下/);
     await desktop.getByLabel("GUI 缩放").selectOption("auto");

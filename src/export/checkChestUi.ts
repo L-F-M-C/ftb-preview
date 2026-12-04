@@ -55,8 +55,6 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
       matches[0].requires !== `($new_container_title = '${CHEST_TITLE}')` ||
       script.trim() !== `export const chestTitle = ${JSON.stringify(CHEST_TITLE)};` ||
       shell?.collection_name !== "container_items") fail("任务书标题路由缺失或行为包标题不一致");
-  if (controls.get("shell")?.bindings?.length || controls.get("sidebar")?.bindings?.length ||
-      shell?.size?.some(dimension => typeof dimension !== "string")) fail("外框必须随屏幕布局且独立于页签");
   const allPages = Object.values(layouts ?? {}).flatMap(chapters => Object.values(chapters).flatMap(pages => Object.values(pages)));
   const detailStart = Math.max(1, ...allPages.map(page => page.actions.length + page.edges.length + 1));
   const expectedDetails = new Set<string>();
@@ -67,6 +65,12 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
     if (root?.collection_index !== 0 || root.collection_name !== "container_items" ||
         !root.bindings?.some(binding => binding.target_property_name === "#visible" &&
           binding.source_property_name?.includes(`'page:${id}'`))) fail(`${name} 缺少页签绑定`);
+    const graph = new Map(children(root)).get("graph");
+    const layer = new Map(children(graph)).get("page_layer");
+    if (root?.anchor_from !== "center" || root.anchor_to !== "center" ||
+        !graph?.size || !layer?.size || graph.size.some((size, axis) => size !== layer.size![axis])) {
+      fail(`${name} 的外框必须居中，且画布必须与页面同尺寸`);
+    }
     const clicks = new Set<number>();
     const edges = new Set<number>();
     function visit(key: string, control: UiControl, expectedSlot?: number) {

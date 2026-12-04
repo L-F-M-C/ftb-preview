@@ -2,7 +2,7 @@ import { uiText } from "../ui/siteLanguage";
 import { publicUrl } from "../publicUrl";
 import { expandChestTemplates } from "../export/chestTemplates";
 import { useComparison } from "./useComparison";
-import { canvasSize, GUI_SCALES, SCREEN_PRESETS } from "./canvasFit";
+import { GUI_SCALES, SCREEN_PRESETS } from "./canvasFit";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { controlRect } from "./uiLayout";
 import { simulationMetrics, type GuiScale, type Simulation } from "./guiLayout";
@@ -79,7 +79,7 @@ export function PackagePreview({ reference, simulation, setSimulation }: { refer
         const shared = entries.filter(group => !Object.keys(group).some(name => name.startsWith("tzgq_page_") || name.startsWith("tzgq_detail_")));
         const controls = Object.fromEntries(entries.flatMap(group => Object.entries(group))
           .filter(([name]) => name.startsWith("tzgq_page_"))
-          .map(([name, page]) => [name, { ...root, controls: [...shared, ...(page.controls ?? []),
+          .map(([name, page]) => [name, { ...root, controls: [...shared, { [name]: page },
             ...entries.filter(group => Object.keys(group)[0].startsWith(`tzgq_detail_${name.slice("tzgq_page_".length)}-`)),
           ] }]));
         const textures = new Map<string, Texture>([[VANILLA_TOOLTIP, {
@@ -193,11 +193,10 @@ export function PackagePreview({ reference, simulation, setSimulation }: { refer
       else if (action.kind === "back" || action.kind === "list") state.setDisplay("list");
     };
     if (isControl(control)) {
-      const { gui, displayScale } = simulationMetrics(space, screen, scale, page);
-      const canvas = canvasSize(gui.screen);
+      const { gui, displayScale } = simulationMetrics(space, screen, scale, page, campaign.chapters.length);
       const rect = controlRect({ x: 0, y: 0, ...gui.screen }, control);
       screenStatus = <output>GUI ×{gui.scale} · {Number(gui.screen.width.toFixed(2))} × {Number(gui.screen.height.toFixed(2))} GUI 单位
-        {(page.width > canvas.width || page.height > canvas.height) && <strong role="alert"> · 当前分辨率与 GUI 缩放下该页放不下（{gui.maxScale ? `最大 ×${gui.maxScale}` : "无可用倍率"}）</strong>}
+        {!gui.fits && <strong role="alert"> · 当前分辨率与 GUI 缩放下该页放不下（{gui.maxScale ? `最大 ×${gui.maxScale}` : "无可用倍率"}）</strong>}
       </output>;
       if (displayScale > 0) content = <div className="package-scaled" style={{
         width: screen.width * displayScale, height: screen.height * displayScale,

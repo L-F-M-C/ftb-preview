@@ -42,10 +42,11 @@ it("exports the native chest route and rejects a swapped fixed container slot", 
   const routes = ui.small_chest_screen.modifications[0].value;
   expect(routes).toHaveLength(1);
   expect(routes[0].requires).toMatch(/^\(\$new_container_title = '(?:§[0-9a-fr])+'\)$/);
-  expect(controls.shell.size).toEqual(["75%", "100%"]);
-  expect(controls.sidebar.size).toEqual(["25% + 8px", "100%"]);
-  expect(controls.canvas_surround).toMatchObject({ alpha: 0.23 });
-  expect(controls.sidebar_shade.alpha).toBe(0.8);
+  const surfaces = Object.assign({}, ...page.controls);
+  expect(page).toMatchObject({ size: [269, 172], anchor_from: "center", anchor_to: "center" });
+  expect(surfaces.shell.size).toEqual(["100% - 96px", 172]);
+  expect(surfaces.sidebar.size).toEqual([104, "100%"]);
+  expect(surfaces.sidebar_shade.alpha).toBe(0.8);
   const graph = page.controls.find((control: { graph?: unknown }) => control.graph).graph;
   const { page_layer: layer } = graph.controls[0];
   expect(layer.size).toEqual([route.width, route.height]);

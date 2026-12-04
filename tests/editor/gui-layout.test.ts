@@ -30,6 +30,6 @@ it("fits each page in auto mode and reports clipping for a forced scale", () => 
   const small = simulationMetrics(viewport, screen, "auto", route);
   const large = simulationMetrics(viewport, screen, "auto", wide);
   expect(small.gui).toMatchObject({ scale: 4, fits: true });
-  expect(large.gui).toMatchObject({ scale: 2, maxScale: 2, fits: true });
+  expect(large.gui).toMatchObject({ scale: 3, maxScale: 3, fits: true });
   expect(simulationMetrics(viewport, screen, 4, wide).gui.fits).toBe(false);
 });
