@@ -13,6 +13,7 @@
   "Quests_BP/scripts/rewards/index.js",
   "Quests_BP/scripts/team/index.js",
   "Quests_BP/scripts/ui/chest.js",
+  "Quests_BP/scripts/ui/chestDetail.js",
   "Quests_BP/scripts/ui/chestSlots.js",
   "Quests_BP/scripts/ui/graph.js",
   "Quests_BP/scripts/ui/index.js",

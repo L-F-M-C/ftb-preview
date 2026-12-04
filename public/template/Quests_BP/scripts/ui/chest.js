@@ -3,11 +3,12 @@ import { campaigns } from "../config/index.js";
 import { chestTitle } from "../generated/chestTitles.js";
 import { layouts } from "../generated/layout.js";
 import { key, read, recordFor, scopeFor, stateFor, write } from "../progress/store.js";
-import { inspect } from "../conditions/index.js";
+import { inspect, submit } from "../conditions/index.js";
 import { claim } from "../rewards/index.js";
+import { detailAction, detailPageTag, detailSlots, resetDetail } from "./chestDetail.js";
 import { chestSlots } from "./chestSlots.js";
 import { dependencyState } from "./graph.js";
-import { open, openQuestDetail } from "./index.js";
+import { open } from "./index.js";
 import { session, tr, ui } from "./session.js";
 
 const BOOK = "tzgq:quest_book";
@@ -85,6 +86,68 @@ function clearButtons(player) {
   }
 }
 
+function syncSlot(container, index, entry) {
+  const current = container.getItem(index);
+  const amount = entry ? entry.action ? 2 : 1 : undefined;
+  const typeId = entry ? BUTTON : undefined;
+  if (current?.typeId === typeId && current?.amount === amount && current?.nameTag === entry?.text) return false;
+  const next = entry ? new ItemStack(BUTTON, amount) : undefined;
+  if (entry?.text) next.nameTag = entry.text;
+  container.setItem(index, next);
+  return true;
+}
+
+function updateDetail(view, record = recordFor(view.scope, view.detail.quest)) {
+  const { detail, container, scope, campaign } = view;
+  const state = stateFor(scope, campaign, detail.quest, record);
+  if (detail.pending && (detail.pending.revision !== record.revision || detail.state !== state)) detail.pending = undefined;
+  detail.state = state;
+  detail.revision = record.revision;
+  detail.slots = detailSlots(detail.quest, record, state, detail.pending);
+  detail.slots.forEach((entry, i) => syncSlot(container, detail.start + i, entry));
+  syncSlot(container, 0, { text: detailPageTag(view.slots[0].text, detail.id) });
+}
+
+function pollDetail(view) {
+  const { detail, player, campaign, scope, container } = view;
+  const live = scopeFor(player, campaign);
+  if (live?.id !== scope.id || live?.revision !== scope.revision) {
+    clearButtons(player);
+    forget(player.id);
+    return;
+  }
+  const record = recordFor(scope, detail.quest);
+  const state = stateFor(scope, campaign, detail.quest, record);
+  const clicked = detail.slots.findIndex((entry, i) => entry?.action &&
+    (container.getItem(detail.start + i)?.amount !== 2 || container.getItem(detail.start + i)?.typeId !== BUTTON));
+  const dirty = container.getItem(0)?.nameTag !== detailPageTag(view.slots[0].text, detail.id) ||
+    detail.slots.some((entry, i) => {
+      const stack = container.getItem(detail.start + i);
+      return entry ? stack?.typeId !== BUTTON || stack.amount !== (entry.action ? 2 : 1) || stack.nameTag !== entry.text : Boolean(stack);
+    });
+  let graphChanged = false;
+  view.slots.forEach((entry, i) => {
+    if (entry.action && syncSlot(container, i, entry)) graphChanged = true;
+  });
+  if (dirty || graphChanged) clearButtons(player);
+  if (record.revision !== detail.revision || state !== detail.state) {
+    detail.pending = undefined;
+  } else if (clicked >= 0) {
+    const action = detail.slots[clicked].action;
+    if (action.kind === "back") return resetDetail(view, populate);
+    const { pending, execute } = detailAction(action, detail.pending, record.revision);
+    detail.pending = pending;
+    if (execute?.kind === "inspect") inspect(player, campaign, scope, false, detail.quest);
+    else if (execute) {
+      const result = execute.kind === "claim" ? claim(player, campaign, scope, detail.quest, execute.entry) :
+        submit(player, campaign, scope, detail.quest, execute.entry);
+      if (result) player.sendMessage(ui(result));
+      if (execute.kind !== "claim" && result === "success") inspect(player, campaign, scope, true);
+    }
+  } else if (!dirty && !graphChanged) return;
+  updateDetail(view);
+}
+
 function activate(view, action) {
   const { player, campaign, scope } = view;
   const current = scopeFor(player, campaign);
@@ -97,7 +160,14 @@ function activate(view, action) {
     return;
   }
   if (action.kind === "quest") {
-    return withForms(player, () => openQuestDetail(player, campaign, action.id));
+    const layout = layouts[campaign.id][view.chapter.id][view.page.id];
+    const id = layout.details?.[action.id];
+    const quest = campaign.questsById.get(action.id);
+    if (!id || !quest) return;
+    inspect(player, campaign, scope, false, quest);
+    view.detail = { id, quest, start: layout.detailStart };
+    updateDetail(view);
+    return;
   }
   if (action.kind === "list") return withForms(player, () => open(player));
   if (action.kind === "back") return withForms(player, () => session(player, async client => {
@@ -147,7 +217,14 @@ export function openBookList(player) {
 function markOpened(player, entity) {
   if (!player?.isValid || player.typeId !== "minecraft:player" || entity.typeId !== VIEW) return;
   const view = views.get(player.id);
-  if (view?.entity.id !== entity.id || view.open) return;
+  if (view?.entity.id !== entity.id) return;
+  if (view.open) {
+    if (view.detail) {
+      clearButtons(player);
+      resetDetail(view, populate);
+    }
+    return;
+  }
   view.open = true;
   try { if (view.campaign && view.container) populate(view); }
   catch (error) {
@@ -234,7 +311,8 @@ export function trackQuestBooks() {
           const distance = Math.hypot(current.x - position.x, current.y - position.y, current.z - position.z);
           const threshold = tracksContainers ? (view.open ? 2.5 : 0.05) : 0.6;
           if (distance > threshold) view.entity.teleport(position);
-          if (view.open) {
+          if (view.open && view.detail) pollDetail(view);
+          else if (view.open) {
             const index = view.slots.findIndex(({ action }, slot) => {
               if (!action) return false;
               const item = view.container.getItem(slot);

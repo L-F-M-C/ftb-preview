@@ -1,5 +1,6 @@
 import { CANVAS_X, CANVAS_Y } from "../editor/geometry";
 import { resolveForeground } from "../skin/vanilla-icons";
+import { hasTag, questDetailUi } from "./detailUi";
 import type { BuiltPage } from "./layout";
 import { CLAIMABLE, COMPLETE, FRAME_PREFIX, LOCKED } from "./contract";
 import type { UiBinding, UiControl } from "./jsonUi";
@@ -61,6 +62,9 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
         controls: [
           ...viewportSurfaces(),
           ...pages.map(page => ({ [`tzgq_page_${page.layoutId}`]: pageUi(page, uploadedIcons) })),
+          ...pages.flatMap(page => (page.details ?? []).map(({ id, quest }) => ({
+            [`tzgq_detail_${id}`]: questDetailUi(quest, id, page.detailStart!),
+          }))),
         ],
       } }],
     },
@@ -76,7 +80,7 @@ function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>): UiControl 
     ...box([0, 0], ["100%", "100%"], 2),
     type: "collection_panel", collection_name: COLLECTION,
     collection_index: 0,
-    bindings: [details, hover, bind(`(not ((#hover_text - 'page:${page.layoutId}') = #hover_text))`, "#visible")],
+    bindings: [details, hover, bind(hasTag(`page:${page.layoutId}`), "#visible"), bind(`(not ${hasTag("|detail:")})`, "#enabled")],
     controls: [
       { title: { ...label(page.chapterTitleKey, ["25% + 7px", 5], ["75% - 29px", 14], true), color: [0.137, 0.137, 0.137] } },
       { sidebar_content: {

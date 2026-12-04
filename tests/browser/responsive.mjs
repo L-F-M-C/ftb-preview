@@ -111,6 +111,8 @@ try {
     assert.equal(downloaded.suggestedFilename(), "Graph Quests.mcaddon");
     const pack = await JSZip.loadAsync(await readFile(await downloaded.path()));
     assert(pack.file("Quests_BP/manifest.json") && pack.file("Quests_RP/manifest.json"));
+    await dialog.getByText(/chest_screen.json 共 .*详情/).waitFor();
+    await mobile.touchscreen.tap(5, 5);
     await dialog.waitFor({ state: "hidden" });
 
     await node.locator("svg").tap();
@@ -243,7 +245,15 @@ try {
     await desktop.getByRole("combobox", { name: "预览语言" }).selectOption("zh_CN");
     await shell.locator(".tzgq-campaign").filter({ hasText: "远征" }).waitFor();
     await shell.getByRole("button", { name: "跨过门槛" }).click();
-    await shell.getByText("完成任一准备路线后进入下界。").waitFor();
+    const detail = shell.locator('[data-ui-control^="tzgq_detail_"]');
+    await detail.getByText("完成任一准备路线后进入下界。").waitFor();
+    await detail.getByText("任务目标", { exact: true }).waitFor();
+    await detail.getByText("0/1", { exact: true }).waitFor();
+    await detail.getByRole("button", { name: "返回" }).click();
+    await detail.waitFor({ state: "hidden" });
+    await desktop.getByRole("button", { name: "详情预览", exact: true }).click();
+    await detail.getByText("任务奖励", { exact: true }).waitFor();
+    await detail.getByRole("button", { name: "返回" }).click();
     await desktop.getByRole("button", { name: "编辑", exact: true }).click();
     await desktop.locator(".editor-tree").getByRole("button", { name: "加页面" }).click();
     assert.equal(await desktop.locator(".quest-book").getAttribute("data-page-width"), "512");

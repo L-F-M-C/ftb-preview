@@ -6,7 +6,7 @@ import { context, loadPublicFrame, loadSampleConfig, loadTemplate } from "../hel
 
 it("exports the native chest route and rejects a swapped fixed container slot", async () => {
   const { lang, skin } = context();
-  const { files, built } = await buildPackFiles({
+  const { files, built, uiStats } = await buildPackFiles({
     config: loadSampleConfig(), lang, skin, identity: newIdentity(),
     loadFrame: loadPublicFrame, template: loadTemplate(),
   });
@@ -43,8 +43,20 @@ it("exports the native chest route and rejects a swapped fixed container slot", 
   expect(controls.sidebar_shade.alpha).toBe(controls.canvas_shade.alpha);
   expect(files.has("Quests_RP/textures/tzgq/chest_panel_shade.json")).toBe(true);
   expect(page.collection_index).toBe(0);
-  expect(page.bindings.at(-1).source_property_name).toContain(`page:${route.layoutId}`);
+  expect(page.bindings.find((binding: { target_property_name: string }) => binding.target_property_name === "#visible").source_property_name).toContain(`page:${route.layoutId}`);
   expect(JSON.stringify(page)).not.toContain('"factory"');
+  expect(uiStats.total).toBe(files.get(path)!.length);
+  expect(uiStats.graph + uiStats.shared + uiStats.detail).toBe(uiStats.total);
+  expect(uiStats.detail).toBeGreaterThan(0);
+  const detailKey = `tzgq_detail_${route.details![0].id}`;
+  expect(controls[detailKey].collection_index).toBe(0);
+  const body = controls[detailKey].controls.find((group: Record<string, unknown>) => group.body).body;
+  const inspect = body.controls.find((group: Record<string, unknown>) => group.inspect).inspect;
+  const detailPress = inspect.controls.find((group: Record<string, unknown>) => group.press).press;
+  detailPress.collection_index = 500;
+  files.set(path, new TextEncoder().encode(JSON.stringify(ui)));
+  expect(selfCheck(files, []).join("\n")).toMatch(/详情槽 500 无效/);
+  detailPress.collection_index = route.detailStart! + 1;
   const first = page.controls.find((group: Record<string, unknown>) => group.sidebar_content)
     .sidebar_content.controls.find((group: Record<string, unknown>) => group.action_0).action_0;
   first.controls.find((group: Record<string, unknown>) => group.press).press.collection_index = 2;

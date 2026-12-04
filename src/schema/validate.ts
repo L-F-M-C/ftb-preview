@@ -1,3 +1,4 @@
+import { DESCRIPTION_LIMIT, DETAIL_LIMIT, detailName } from "../export/detailUi";
 import { canvasOverflows } from "../editor/canvasFit";
 import { QUEST_STATES } from "../export/contract";
 import { resolveFrame, type SkinId } from "../skin/frames";
@@ -125,6 +126,21 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
       for (const dep of quest.deps) {
         if (dep === quest.id) push({ severity: "error", code: "dep.self", message: `任务 ${quest.id} 依赖自己`, loc: qloc });
         else if (!questById.has(dep)) push({ severity: "error", code: "dep.missing", message: `依赖不存在：${dep}`, loc: qloc });
+      }
+      if (quest.conditions.length > DETAIL_LIMIT || quest.rewards.length > DETAIL_LIMIT) {
+        push({ severity: "error", code: "detail.limit", message: `任务 ${quest.id} 的条件和奖励各最多 ${DETAIL_LIMIT} 项`, loc: qloc });
+      }
+      for (const [locale, strings] of Object.entries(ctx.lang)) {
+        if ([...(strings[quest.descriptionKey] ?? "")].length > DESCRIPTION_LIMIT) {
+          push({ severity: "error", code: "detail.description", message: `任务 ${quest.id} 的 ${locale} 描述超过 ${DESCRIPTION_LIMIT} 字符`, loc: qloc });
+        }
+      }
+      for (const entry of [...quest.conditions, ...quest.rewards]) {
+        const target = "itemId" in entry ? entry.itemId : "entityId" in entry ? entry.entityId :
+          "biomeId" in entry ? entry.biomeId : "dimensionId" in entry ? entry.dimensionId : undefined;
+        if (target && !entry.textKey && !detailName(target, entry.type)) {
+          push({ severity: "warning", code: "detail.name", message: `任务 ${quest.id} 缺少 ${target} 的名称映射，详情将显示 ID`, loc: qloc });
+        }
       }
       if (quest.conditions.length === 0) {
         push({ severity: "error", code: "condition.empty", message: `任务 ${quest.id} 没有条件`, loc: qloc });

@@ -1,6 +1,7 @@
 import { pageEdges } from "../schema/edges";
 import { CANVAS_X, CANVAS_Y, NODE_SIZE, screenSize, SHELL_VERSION } from "../editor/geometry";
 import { questShape, type Chapter, type Page, type Quest, type QuestConfig } from "../schema/quest";
+import { DETAIL_SLOTS } from "./detailUi";
 import { DETAIL_TOKEN } from "./contract";
 
 export type Action = { kind: string; id?: string };
@@ -14,6 +15,8 @@ export type PlacedAction = Action & {
 };
 
 export type BuiltPage = {
+  detailStart?: number;
+  details?: { id: string; quest: Quest }[];
   campaignId: string;
   campaignTitleKey: string;
   chapterId: string;
@@ -87,12 +90,24 @@ export async function buildLayouts(config: QuestConfig): Promise<{ pages: BuiltP
     }));
     pages.push({ ...draft.page, layoutId, token: `TZGQ/v1/${layoutId}`, edges });
   }
+  const detailStart = Math.max(1, ...pages.map(page => 1 + page.actions.length + page.edges.length));
+  if (detailStart + DETAIL_SLOTS > 500 && pages.some(page => page.actions.some(action => action.kind === "quest"))) {
+    throw Error("详情槽超出容器的 500 槽上限");
+  }
+  for (const page of pages) {
+    const quests = config.campaigns.find(campaign => campaign.id === page.campaignId)!.quests;
+    page.detailStart = detailStart;
+    page.details = page.actions.flatMap((action, index) => action.kind === "quest" ?
+      [{ id: `${page.layoutId}-${index}`, quest: quests.find(quest => quest.id === action.id)! }] : []);
+  }
   const tree: Record<string, Record<string, Record<string, unknown>>> = {};
   for (const page of pages) {
     tree[page.campaignId] ??= {};
     tree[page.campaignId][page.chapterId] ??= {};
     tree[page.campaignId][page.chapterId][page.pageId] = {
       token: page.token,
+      detailStart,
+      details: Object.fromEntries(page.details!.map(({ id, quest }) => [quest.id, id])),
       actions: page.actions.map((action) => (action.id ? { kind: action.kind, id: action.id } : { kind: action.kind })),
       edges: page.edges,
     };

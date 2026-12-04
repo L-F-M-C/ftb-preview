@@ -1110,20 +1110,6 @@ dialog.modal-root[open] {
   inset: 10px;
 }
 
-.native-detail-preview {
-  position: absolute;
-  inset: 18% 10%;
-  z-index: 10;
-  overflow: auto;
-  padding: 1em;
-  background: #252a32;
-  border: 1px solid #bfc4cb;
-}
-
-.native-detail-preview button {
-  float: right;
-}
-
 .simulated-screen {
   isolation: isolate;
 }

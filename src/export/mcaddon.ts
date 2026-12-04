@@ -2,13 +2,14 @@ import { isPng, isUploadIconId } from "../skin/uploads";
 import { PANEL_TEXTURES, resolveFrame, resolvePanelTexture, resolveStateIcon } from "../skin/frames";
 import JSZip from "jszip";
 import { edgePolyline } from "../editor/edgeGeometry";
-import { renderLang, type LangPack } from "../schema/lang";
+import { parseLang, renderLang, type LangPack } from "../schema/lang";
 import { pageEdges } from "../schema/edges";
 import { exportGate, validate, type SkinView, type ValidateContext } from "../schema/validate";
 import { questShape, type QuestConfig, type Shape } from "../schema/quest";
 import { ACTIVE, CLAIMABLE, COMPLETE, FRAME_PREFIX, LOCKED } from "./contract";
 import { configSource } from "./configJs";
 import { buildChestUi, CHEST_TITLE } from "./chestUi";
+import { CHEST_UI_WARNING_BYTES, detailLanguage } from "./detailUi";
 import { buildLayouts } from "./layout";
 import { encodePNG } from "./png";
 import { edgeTexture } from "./raster";
@@ -33,11 +34,11 @@ export type PackInput = {
   progressModeLocked?: boolean;
 };
 
-export type PackResult = { bytes: Uint8Array; ignoredWarnings: number; overLimit: number };
+export type PackResult = { bytes: Uint8Array; ignoredWarnings: number; overLimit: number; uiStats: { total: number; graph: number; detail: number; shared: number; warning: boolean } };
 
 export async function buildPack(input: PackInput): Promise<PackResult> {
-  const { files, ignoredWarnings, overLimit } = await buildPackFiles(input);
-  return { bytes: await zipBytes(files), ignoredWarnings, overLimit };
+  const { files, ignoredWarnings, overLimit, uiStats } = await buildPackFiles(input);
+  return { bytes: await zipBytes(files), ignoredWarnings, overLimit, uiStats };
 }
 
 export async function buildPackFiles(input: PackInput, forPreview = false) {
@@ -81,14 +82,27 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   putText(files, "Quests_BP/scripts/config/quests_config.js", configSource(input.config));
   putText(files, "Quests_BP/scripts/generated/layout.js", built.source);
   putText(files, "Quests_BP/scripts/generated/chestTitles.js", `export const chestTitle = ${JSON.stringify(CHEST_TITLE)};\n`);
-  const uiSource = `${JSON.stringify(buildChestUi(built.pages, new Set(uploads.keys())), null, 2)}\n`;
+  const chestUi = buildChestUi(built.pages, new Set(uploads.keys()));
+  const uiSource = `${JSON.stringify(chestUi)}\n`;
+  const groups = chestUi.tzgq_quest_book.controls[0].tzgq_data.controls;
+  const bytes = (part: string) => new TextEncoder().encode(part).length;
+  const total = bytes(uiSource);
+  const sectionSize = (prefix: string) => groups.filter(group => Object.keys(group)[0].startsWith(prefix))
+    .reduce((sum, group) => sum + bytes(JSON.stringify(group)), 0);
+  const graph = sectionSize("tzgq_page_");
+  const detail = sectionSize("tzgq_detail_");
+  const uiStats = { total, graph, detail, shared: total - graph - detail, warning: total >= CHEST_UI_WARNING_BYTES };
   putText(files, "Quests_RP/ui/chest_screen.json", uiSource);
   putText(files, "Quests_RP/ui/_ui_defs.json", `${JSON.stringify({ ui_defs: ["ui/chest_screen.json"] }, null, 2)}\n`);
   putText(files, "Quests_RP/texts/languages.json", `${JSON.stringify(["en_US", "zh_CN"])}\n`);
   const enTemplate = decode(input.template.get("Quests_RP/texts/en_US.lang"));
   const zhTemplate = decode(input.template.get("Quests_RP/texts/zh_CN.lang"));
-  putText(files, "Quests_RP/texts/en_US.lang", renderLang(enTemplate, input.lang.en_US));
-  putText(files, "Quests_RP/texts/zh_CN.lang", renderLang(zhTemplate, input.lang.zh_CN));
+  const detailLang = detailLanguage(built.pages.flatMap(page => page.details ?? []), {
+    en_US: { ...parseLang(enTemplate), ...input.lang.en_US },
+    zh_CN: { ...parseLang(zhTemplate), ...input.lang.zh_CN },
+  });
+  putText(files, "Quests_RP/texts/en_US.lang", renderLang(enTemplate, detailLang.en_US));
+  putText(files, "Quests_RP/texts/zh_CN.lang", renderLang(zhTemplate, detailLang.zh_CN));
   putText(files, "Quests_BP/manifest.json", `${JSON.stringify(bpManifest(input.identity), null, 2)}\n`);
   putText(files, "Quests_RP/manifest.json", `${JSON.stringify(rpManifest(input.identity), null, 2)}\n`);
   putText(files, "Quests_RP/textures/item_texture.json", `${JSON.stringify(itemTexture(), null, 2)}\n`);
@@ -151,7 +165,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
 
   const problems = selfCheck(files, required);
   if (problems.length) throw new Error(problems.join("\n"));
-  return { files, built, ignoredWarnings: gate.ignored, overLimit: gate.overLimit.length };
+  return { files, built, uiStats, ignoredWarnings: gate.ignored, overLimit: gate.overLimit.length };
 }
 
 function copyTexture(input: PackInput, put: (path: string, bytes: Uint8Array) => void, name: string) {
