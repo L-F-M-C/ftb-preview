@@ -145,6 +145,8 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
   const setGuiScale = (value: GuiScale) => setSimulation({ ...simulation, guiScale: value });
   const [inspect, setInspect] = useState(false);
   const editing = state.display === "graph";
+  const [closed, setClosed] = useState(false);
+  useEffect(() => { if (editing) setClosed(false); }, [editing]);
   const loadPack = !editing || inspect;
   const [proofOpen, setProofOpen] = useState(() => localStorage.getItem("tzgq.proofOpen") === "true");
   const [bounds, setBounds] = useState(false);
@@ -273,7 +275,10 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       } else if (action.kind === "prev" || action.kind === "next") {
         const index = chapter.pages.findIndex(({ id }) => id === state.pageId) + (action.kind === "prev" ? -1 : 1);
         if (chapter.pages[index]) state.openPage(campaign.id, chapter.id, chapter.pages[index].id);
-      } else if (action.kind === "close") state.setDisplay("graph");
+      } else if (action.kind === "close" && !editing) {
+        setDetail(null);
+        setClosed(true);
+      }
       else if (action.kind === "back" || action.kind === "list") state.setDisplay("list");
     };
     if (isControl(control)) {
@@ -372,7 +377,9 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       {screenStatus}
       </div>
     </details>
-    <div ref={viewport} className="package-viewport" hidden={inspect}>{content}</div>
+    <div ref={viewport} className="package-viewport" hidden={inspect}>{closed && !editing ? <div className="preview-message">
+      <button className="ghost" onClick={() => setClosed(false)}>{uiText("重新打开任务书")}</button>
+    </div> : content}</div>
     {inspect && <div className="texture-inspector">
       {artifact ? [...artifact.textures.entries()].map(([name, texture]) => <section key={name}>
         <h3>{name}</h3>

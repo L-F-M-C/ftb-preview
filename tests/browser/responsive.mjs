@@ -339,6 +339,11 @@ try {
     assert(Math.abs(rewardIcon.x + rewardIcon.width / 2 - rewardTooltip.x - rewardTooltip.width / 2) <= 1);
     assert(rewardTooltip.y >= rewardIcon.y + rewardIcon.height);
     await detail.getByRole("button", { name: "返回" }).click();
+    await shell.getByRole("button", { name: "关闭", exact: true }).click();
+    await desktop.getByRole("button", { name: "重新打开任务书" }).waitFor();
+    assert.equal(await desktop.getByRole("button", { name: "玩家视角" }).getAttribute("aria-pressed"), "true");
+    await desktop.getByRole("button", { name: "重新打开任务书" }).click();
+    await shell.locator(".package-node").first().waitFor();
     await desktop.getByRole("button", { name: "编辑", exact: true }).click();
     await desktop.locator(".editor-tree").getByRole("button", { name: "+ 新页面" }).click();
     await assertPageRatio(512, 200);
@@ -355,7 +360,7 @@ try {
     assert.equal(await desktop.locator("[data-quest]").count(), 10);
     const status = desktop.locator(".save-status");
     await status.filter({ hasText: "已保存到本浏览器" }).waitFor();
-    await desktop.getByRole("button", { name: /^\d+ 个待修复$/ }).click();
+    await desktop.getByRole("button", { name: /^\d+ 条警告$/ }).click();
     await desktop.locator(".issues-list button").first().waitFor();
     assert(await desktop.locator(".issues-list button").first().evaluate(button => button === document.activeElement));
 

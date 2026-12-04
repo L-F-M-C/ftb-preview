@@ -59,6 +59,12 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
   }
 
   const book = projectBook(config.campaigns);
+  const overflows = canvasOverflows(book, book.chapterCount);
+  if (overflows.length) push({ severity: "warning", code: "layout.canvasfit",
+    message: `任务书画布（${book.width}×${book.height}）超出可用空间：` +
+      overflows.map(({ width, height, scale, canvas }) =>
+        `${width}×${height} / GUI ${scale}（${Math.floor(canvas.width)}×${Math.floor(canvas.height)}）`).join("、"),
+  });
   for (const campaign of config.campaigns) {
     const loc = { campaignId: campaign.id };
     if (ctx.progressModeLocked && ctx.lockedModes && ctx.lockedModes[campaign.id] && ctx.lockedModes[campaign.id] !== campaign.progressMode) {
@@ -200,12 +206,6 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
     for (const chapter of campaign.chapters) {
       for (const [pageIndex, page] of chapter.pages.entries()) {
         const ploc = { campaignId: campaign.id, chapterId: chapter.id, pageId: page.id };
-        const overflows = canvasOverflows(book, book.chapterCount);
-        if (overflows.length) push({ severity: "warning", code: "layout.canvasfit", loc: ploc,
-          message: `任务书画布（${book.width}×${book.height}）超出可用空间：` +
-            overflows.map(({ width, height, scale, canvas }) =>
-              `${width}×${height} / GUI ${scale}（${Math.floor(canvas.width)}×${Math.floor(canvas.height)}）`).join("、"),
-        });
         const onPage = campaign.quests.filter((quest) => quest.chapterId === chapter.id && quest.pageId === page.id);
         for (let i = 0; i < onPage.length; i++) {
           for (let j = i + 1; j < onPage.length; j++) {

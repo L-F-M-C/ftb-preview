@@ -118,7 +118,8 @@ function Shell() {
         setAdvanced(value);
         localStorage.setItem("tzgq.advanced", String(value));
       }} showIssues={() => {
-        if (issues[0]) { navigatingIssue.current = true; locateIssue(issues[0]); }
+        const first = issues.find(issue => issue.severity === "error") ?? issues[0];
+        if (first?.loc) { navigatingIssue.current = true; locateIssue(first); }
         setTab("issues");
         setPanel("details");
         requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(".issues-list button")?.focus());
@@ -166,6 +167,11 @@ function BottomPanel({ id, title, open, onClose, children }: {
   );
 }
 
+function shortcut(keys: string) {
+  const modifier = /Mac|iPhone|iPad/i.test(navigator.platform) ? "Command" : "Ctrl";
+  return [modifier, ...keys.split(" ")].join(" + ");
+}
+
 function TopBar({ issues, advanced, setAdvanced, showIssues }: {
   issues: Issue[]; advanced: boolean; setAdvanced: (value: boolean) => void; showIssues: () => void;
 }) {
@@ -177,6 +183,7 @@ function TopBar({ issues, advanced, setAdvanced, showIssues }: {
   const [newName, setNewName] = useState("");
   const [template, setTemplate] = useState<"blank" | "sample">("blank");
   const blocking = issues.filter(issue => issue.severity === "error");
+  const warningCount = issues.length - blocking.length;
   const save = state.saveStates[state.projectId ?? ""];
   const exportLabel = blocking.length ? blocking[0].message : uiText("导出附加包");
   return (
@@ -214,8 +221,11 @@ function TopBar({ issues, advanced, setAdvanced, showIssues }: {
         <details className="view-menu project-picker"><summary>{uiText("视图")}</summary>
           <div><button onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); state.setDisplay("list"); }}>{uiText("列表")}</button></div>
         </details>
-        <button className="issue-count" data-issues={issues.length > 0} onClick={showIssues}>
-          {issues.length ? uiText("{n} 个待修复").replace("{n}", String(issues.length)) : uiText("无问题")}
+        <button className="issue-count" data-issues={issues.length > 0} data-severity={blocking.length ? "error" : "warning"} onClick={showIssues}>
+          {blocking.length > 0 && uiText("{n} 个待修复").replace("{n}", String(blocking.length))}
+          {blocking.length > 0 && warningCount > 0 && " · "}
+          {warningCount > 0 && uiText("{n} 条警告").replace("{n}", String(warningCount))}
+          {!issues.length && uiText("无问题")}
         </button>
         <span title={exportLabel}><button className="primary" disabled={!!blocking.length} onClick={() => setExporting(true)}>{uiText("导出附加包")}</button></span>
         <button type="button" className="ghost site-language" aria-label={uiText("网站语言")}
@@ -236,8 +246,8 @@ function TopBar({ issues, advanced, setAdvanced, showIssues }: {
       </Modal>}
       {shortcuts && <Modal title={uiText("快捷键说明")} onClose={() => setShortcuts(false)} onSubmit={() => setShortcuts(false)} footer={<button className="modal-action">{uiText("关闭")}</button>}>
         <dl className="shortcut-list">
-          {([["撤销", "Ctrl/⌘ Z"], ["重做", "Ctrl/⌘ Shift Z"], ["导出备份 JSON", "Ctrl/⌘ S"], ["导入备份", "Ctrl/⌘ O"], ["复制节点", "Ctrl/⌘ C"],
-            ["粘贴节点", "Ctrl/⌘ V"], ["删除", "Delete"], ["添加后继", "Tab"]] as const)
+          {([["撤销", shortcut("Z")], ["重做", shortcut("Shift Z")], ["导出备份 JSON", shortcut("S")], ["导入备份", shortcut("O")], ["复制节点", shortcut("C")],
+            ["粘贴节点", shortcut("V")], ["删除", "Delete"], ["添加后继", "Tab"]] as const)
             .map(([label, key]) => <div key={key}><dt>{uiText(label)}</dt><dd><kbd>{key}</kbd></dd></div>)}
         </dl>
       </Modal>}
@@ -715,7 +725,8 @@ function locateIssue(issue: Issue) {
 
 function Issues({ issues }: { issues: Issue[] }) {
   if (!issues.length) return <p className="text-stone-500">{uiText("没有问题。")}</p>;
-  return <ul className="space-y-2 issues-list">{issues.map((issue, index) => (
+  const ordered = [...issues.filter(issue => issue.severity === "error"), ...issues.filter(issue => issue.severity === "warning")];
+  return <ul className="space-y-2 issues-list">{ordered.map((issue, index) => (
     <li key={`${issue.code}-${index}`}><button className="text-left" onClick={() => locateIssue(issue)}>
       <span className={issue.severity === "error" ? "text-red-300" : "text-amber-300"}>{uiText(issue.severity === "error" ? "错误" : "警告")}</span> {issue.message}
     </button></li>
@@ -746,7 +757,7 @@ function SkinPanel() {
       <label className="block">{uiText("皮肤")}
         <select className="mt-1 w-full rounded bg-stone-800 px-2 py-1" value={skinId} onChange={(event) => setSkin(event.target.value as "prototype" | "adrift")}>
           <option value="prototype">{uiText("原型（模板四态框）")}</option>
-          <option value="adrift">{uiText("漂泊世界素材")}</option>
+          <option value="adrift">{uiText("默认")}</option>
         </select>
       </label>
       <p className="text-xs text-stone-500">窗口、圆环和物品图是内置的。导入图片只替换对应图标，不需要资源包。</p>
@@ -882,13 +893,13 @@ function Backup() {
         } finally {
           setBusy(false);
         }
-      }}>{uiText("导出备份 JSON")} <kbd>Ctrl/⌘ S</kbd></button>
+      }}>{uiText("导出备份 JSON")} <kbd>{shortcut("S")}</kbd></button>
       <button className="ghost backup-import" disabled={busy} onClick={event => {
         event.currentTarget.closest("details")?.removeAttribute("open");
         setMessage("");
         setFile(null);
         setImporting(true);
-      }} aria-label={uiText("导入备份")}>{uiText("导入备份")} <kbd>Ctrl/⌘ O</kbd></button>
+      }} aria-label={uiText("导入备份")}>{uiText("导入备份")} <kbd>{shortcut("O")}</kbd></button>
       {importing && <Modal title={uiText("导入备份")} onClose={() => { setImporting(false); setMessage(""); }} busy={busy}
         onSubmit={async () => {
           if (!file) return;

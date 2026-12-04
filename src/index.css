@@ -1258,3 +1258,6 @@ dialog.modal-root[open] {
   display: block;
   margin-top: .15rem;
 }
+.issue-count[data-issues="true"][data-severity="warning"]::before {
+  background: #efb35e;
+}
