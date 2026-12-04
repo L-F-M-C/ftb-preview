@@ -2,8 +2,9 @@ import { uiText } from "../ui/siteLanguage";
 import { publicUrl } from "../publicUrl";
 import { expandChestTemplates } from "../export/chestTemplates";
 import { useComparison } from "./useComparison";
-import { canvasSize, GUI_SCALES, SCREEN_PRESETS } from "./canvasFit";
+import { canvasSize, GUI_SCALES, pageViewport, SCREEN_PRESETS } from "./canvasFit";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { visibleSafeArea } from "./safeArea";
 import { controlRect } from "./uiLayout";
 import { simulationMetrics, type GuiScale, type Simulation } from "./guiLayout";
 import { edgeVisual, nodeVisual } from "./preview";
@@ -12,8 +13,8 @@ import { fetchAsset, loadTemplate } from "../export/loadTemplate";
 import { detailMarker, VANILLA_TOOLTIP } from "../export/detailUi";
 import { FRAME_PREFIX, LOCKED } from "../export/contract";
 import { type UiControl } from "../export/jsonUi";
-import { skinView, VANILLA_ICONS } from "../skin/vanilla-icons";
-import { packageIconUrl } from "../skin/itemArt";
+import { skinView } from "../skin/vanilla-icons";
+import { vanillaTextureUrl } from "../skin/itemArt";
 import { parseLang, type LangPack } from "../schema/lang";
 import { useEditor } from "../store/editorStore";
 import { newIdentity } from "../store/progressMode";
@@ -28,7 +29,6 @@ type Artifact = Awaited<ReturnType<typeof buildPackFiles>> & {
 };
 type Slot = { index: number; label: string; texture?: string; icon?: string; data?: string };
 let previewTemplate: ReturnType<typeof loadTemplate> | undefined;
-const vanillaByTexture = new Map(Object.entries(VANILLA_ICONS).map(([id, texture]) => [texture, id]));
 const UI_FILE = "Quests_RP/ui/chest_screen.json";
 
 export function PackagePreview({ reference, simulation, setSimulation }: { reference: string | null; simulation: Simulation; setSimulation: (value: Simulation) => void }) {
@@ -213,7 +213,8 @@ export function PackagePreview({ reference, simulation, setSimulation }: { refer
               transform: `scale(${gui.scale})`,
             }}>
             {drawChildren(control, rect, {
-              artifact, slots, page, text, act, rootData, detailOpen: !!detailEntry,
+              artifact, slots, page, text, act, rootData, detailOpen: !!detailEntry, bounds,
+              safe: visibleSafeArea(page, pageViewport(page, gui.screen)),
             })}
           </div>
           {overlay?.enabled && comparison.url && <img className="screenshot-overlay" src={comparison.url} alt=""
@@ -292,6 +293,8 @@ type Scene = {
   artifact: Artifact;
   slots: Slot[];
   rootData: string;
+  bounds: boolean;
+  safe: Rect;
   detailOpen: boolean;
   page: Artifact["built"]["pages"][number];
   act: (slot: Slot) => void;
@@ -338,23 +341,23 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
     const textRows = highlight?.controls?.find(group => group.body_text)?.body_text.controls;
     const rows = textRows?.flatMap(group => Object.entries(group)) ?? [];
     const tooltipKey = rows.find(([key]) => key === "name")?.[1].text;
-    const width = Math.min(173, Math.max(24, ...rows.map(([, row]) => [...scene.text(row.text ?? "")]
-      .reduce((sum, char) => sum + (/[^\u0000-\u00ff]/u.test(char) ? 9 : char === " " ? 3 : 5), 0) + 8)));
-    let height = 4;
-    const previewLines = rows.map(([key, row]) => {
-      const rowHeight = 11 * Math.max(1, Math.ceil(scene.text(row.text ?? "").length * 8 / (width - 8)));
-      const result = { [key]: { ...row, offset: [4, height], size: [width - 8, rowHeight] } as UiControl };
-      height += rowHeight;
-      return result;
-    });
-    height += 4;
-    const hoverPanel = highlight?.type === "panel" && rows.length ? drawControl("reward-tooltip", {
-      ...highlight, offset: [Number(highlight.offset?.[0] ?? 10) - width / 2,
-        Number(highlight.offset?.[1] ?? 24) - (Number(highlight.offset?.[1]) < 0 ? height : 0)],
-      size: [width, height], controls: [
-        { background: { type: "image", texture: VANILLA_TOOLTIP, size: ["100%", "100%"] } }, ...previewLines,
-      ],
-    }, rect, scene, slot) : null;
+    const above = Number(highlight?.offset?.[1]) < 0;
+    const hoverPanel = highlight?.type === "panel" && rows.length ? (
+      <div className="preview-tooltip" data-ui-control="reward-tooltip" data-texture={VANILLA_TOOLTIP}
+        style={{
+          left: Number(highlight.offset?.[0] ?? 10), top: Number(highlight.offset?.[1] ?? 24),
+          transform: above ? "translate(-50%, -100%)" : "translateX(-50%)",
+          borderImageSource: `url("${publicUrl("skin/ui/purpleBorder.png")}")`,
+        }}>
+        {rows.map(([key, row]) => {
+          const data = typeof row.collection_index === "number" ? scene.slots[row.collection_index - 1]?.data : undefined;
+          const value = row.text === "#text"
+            ? data?.match(/^\d+\s*\/\s*\d+/)?.[0]
+            : row.text ? scene.text(row.text) : undefined;
+          return value ? <div key={key} style={{ color: row.color && `rgb(${row.color.map(channel => 255 * channel).join(" ")})` }}>{value}</div> : null;
+        })}
+      </div>
+    ) : null;
     const buttonStyle = { ...style, "--ui-hover-opacity": highlight?.alpha ?? 1 } as CSSProperties;
     return <button key={name} type="button" className={`${className} json-ui-button`} data-ui-control={name}
       style={buttonStyle} disabled={action?.kind === "claim_all" || scene.detailOpen && !!action} aria-label={caption || tooltipKey ? scene.text((caption ?? tooltipKey)!) : slot?.label} onClick={slot && control.button_mappings ? () => scene.act(slot) : undefined}>
@@ -368,9 +371,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   const textureBinding = control.bindings?.some(({ target_property_name }) => target_property_name === "#texture");
   const textureKey = (textureBinding ? slot?.texture : undefined) ?? control.texture;
   const texture = textureKey && scene.artifact.textures.get(textureKey);
-  const vanillaId = textureKey && (slot?.icon ?? vanillaByTexture.get(textureKey));
-  const fallback = !texture && vanillaId && (textureKey?.startsWith("textures/items/") || textureKey?.startsWith("textures/blocks/"))
-    ? packageIconUrl(vanillaId) : undefined;
+  const fallback = !texture && textureKey ? vanillaTextureUrl(textureKey) : undefined;
   const dataLabel = control.text === "#text" ? (slot?.data ?? "").replace(/\|[^|]+\|/g, "") : undefined;
   const label = dataLabel ?? (control.localize && control.text ? scene.text(control.text) : control.text);
   return <div key={name} className={className + extra} data-ui-control={name} data-texture={textureKey}
@@ -382,6 +383,9 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
       fallback && <img src={fallback} width={rect.width} height={rect.height} alt="" />}
     {control.type === "label" && <span title={label} style={(name === "description" || name === "name") ? { whiteSpace: "normal", overflowWrap: "anywhere" } : undefined}>{label}</span>}
     {drawChildren(control, rect, scene, slot)}
+    {name === "page_layer" && scene.bounds && <div className="preview-safe-area" style={{
+      left: scene.safe.x, top: scene.safe.y, width: scene.safe.width, height: scene.safe.height,
+    }} />}
   </div>;
 }
 

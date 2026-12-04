@@ -1122,3 +1122,27 @@ dialog.modal-root[open] {
   object-fit: fill;
   pointer-events: none;
 }
+
+.preview-tooltip {
+  position: absolute;
+  width: max-content;
+  min-width: 16px;
+  max-width: 173px;
+  padding: 1px 3px;
+  border: 4px solid transparent;
+  border-image-slice: 4 fill;
+  box-sizing: border-box;
+  line-height: 11px;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  image-rendering: pixelated;
+}
+
+.preview-safe-area {
+  position: absolute;
+  box-sizing: border-box;
+  border: 0.5px dashed #9aa9ba;
+  pointer-events: none;
+  z-index: 10;
+}

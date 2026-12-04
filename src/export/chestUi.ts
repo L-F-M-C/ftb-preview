@@ -1,3 +1,4 @@
+import { usesCenteredPage } from "../editor/canvasFit";
 import { factorChestDetails } from "./chestTemplates";
 import type { LangPack } from "../schema/lang";
 import { CANVAS_X, CANVAS_Y } from "../editor/geometry";
@@ -101,7 +102,7 @@ function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>): UiControl 
         controls: [
           { page_layer: {
             ...box([0, 0], [page.width, page.height]),
-            ...(page.width <= 200 && page.height <= 120 ? { anchor_from: "center", anchor_to: "center" } : {}),
+            ...(usesCenteredPage(page) ? { anchor_from: "center", anchor_to: "center" } : {}),
             type: "collection_panel", collection_name: COLLECTION, clips_children: true,
             controls: [
               ...page.edges.map((edge, index) => ({ [`edge_${index}`]: {

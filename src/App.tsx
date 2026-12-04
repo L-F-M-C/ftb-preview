@@ -236,7 +236,7 @@ function Center() {
   const [row, setRow] = useState({ count: 5, ...firstSafeCenter });
   const [error, setError] = useState("");
   useEffect(() => () => { if (reference) URL.revokeObjectURL(reference); }, [reference]);
-  const marked = issues.some((issue) => (issue.code === "budget.nodes" || issue.code === "budget.edges") && issue.loc?.pageId === state.pageId);
+  const marked = issues.some((issue) => (issue.code === "budget.nodes" || issue.code === "budget.edges" || issue.code === "budget.slots") && issue.loc?.pageId === state.pageId && issue.loc.chapterId === state.chapterId && issue.loc.campaignId === state.campaignId);
   return (
     <main className="canvas-col">
       <div className="canvas-tools">

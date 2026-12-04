@@ -15,3 +15,14 @@ export function inPageSafeArea(point: Point & { frameSize?: number }, page: { wi
   return point.x - half >= x && point.y - half >= y
     && point.x + half <= x + width && point.y + half <= y + height;
 }
+
+export function visibleSafeArea(page: { width: number; height: number }, clip: { x: number; y: number; width: number; height: number }) {
+  const safe = pageSafeArea(page);
+  const x = Math.max(safe.x, clip.x);
+  const y = Math.max(safe.y, clip.y);
+  return {
+    x, y,
+    width: Math.max(0, Math.min(safe.x + safe.width, clip.x + clip.width) - x),
+    height: Math.max(0, Math.min(safe.y + safe.height, clip.y + clip.height) - y),
+  };
+}

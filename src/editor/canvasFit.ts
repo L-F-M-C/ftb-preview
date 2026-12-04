@@ -13,3 +13,19 @@ export function canvasOverflows(page: { width: number; height: number }) {
     return page.width > canvas.width || page.height > canvas.height ? [{ width, height, scale, canvas }] : [];
   }));
 }
+
+export function usesCenteredPage(page: { width: number; height: number }) {
+  return page.width <= 200 && page.height <= 120;
+}
+
+/** Visible region of the exported page, in page coordinates. */
+export function pageViewport(page: { width: number; height: number }, screen: { width: number; height: number }) {
+  const canvas = canvasSize(screen);
+  const centered = usesCenteredPage(page);
+  return {
+    x: centered ? Math.max(0, (page.width - canvas.width) / 2) : 0,
+    y: centered ? Math.max(0, (page.height - canvas.height) / 2) : 0,
+    width: Math.min(canvas.width, page.width),
+    height: Math.min(canvas.height, page.height),
+  };
+}

@@ -1,6 +1,7 @@
 import { useEditor } from "../store/editorStore";
 
 const english: Record<string, string> = {
+  "当前模拟下可见的摆放安全区": "Placement safe area visible at the simulated GUI scale",
   "打开实机对照样本": "Open in-game comparison sample",
   "下载实机原包": "Download original test pack",
   "树状分支": "Tree branches",

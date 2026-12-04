@@ -219,6 +219,9 @@ try {
     assert.deepEqual(new Uint8Array(firstEdge.bytes), await pack.file(`Quests_RP/${firstEdge.name}.png`).async("uint8array"));
     await desktop.getByLabel("显示控件边界").check();
     assert.equal(await shell.locator(".tzgq-canvas").evaluate((item) => getComputedStyle(item).outlineStyle), "solid");
+    assert.equal(await shell.locator(".preview-safe-area").count(), 1);
+    assert.equal(await shell.getAttribute("data-package-scale"), "4");
+    assert.match(await desktop.locator(".simulation-controls output").textContent(), /放不下/);
     await desktop.getByLabel("显示控件边界").uncheck();
     assert.equal(await shell.locator(".package-node").count(), 23);
     await desktop.setViewportSize({ width: 390, height: 844 });
@@ -278,6 +281,9 @@ try {
     const condition = detail.locator('[data-ui-control="condition_target_0"]').getByRole("button");
     await condition.hover();
     await count.waitFor();
+    const lineBounds = await condition.locator(".preview-tooltip > div").evaluateAll(rows =>
+      rows.map(row => ({ top: row.getBoundingClientRect().top, bottom: row.getBoundingClientRect().bottom })));
+    assert(lineBounds.length >= 2 && lineBounds.every((row, index) => index === 0 || row.top >= lineBounds[index - 1].bottom - 0.1));
     const tooltip = condition.locator(".json-ui-button-hover");
     assert.equal(await tooltip.evaluate(element => getComputedStyle(element).opacity), "1");
     assert.equal(await tooltip.locator('[data-texture="textures/ui/purpleBorder"]').count(), 1);
@@ -291,6 +297,7 @@ try {
     await reward.hover();
     assert.equal(await reward.locator(".json-ui-button-hover").evaluate(element => getComputedStyle(element).opacity), "1");
     await reward.getByText(/经验/).waitFor();
+    await detail.locator('img[src*="experience_bottle.png"]').waitFor();
     const rewardIcon = await reward.boundingBox();
     const rewardTooltip = await reward.locator('[data-ui-control="reward-tooltip"]').boundingBox();
     assert(Math.abs(rewardIcon.x + rewardIcon.width / 2 - rewardTooltip.x - rewardTooltip.width / 2) <= 1);

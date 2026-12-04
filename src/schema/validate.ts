@@ -1,4 +1,4 @@
-import { DESCRIPTION_LIMIT, DETAIL_LIMIT, detailName } from "../export/detailUi";
+import { DESCRIPTION_LIMIT, DETAIL_LIMIT, DETAIL_SLOTS, detailName } from "../export/detailUi";
 import { canvasOverflows } from "../editor/canvasFit";
 import { QUEST_STATES } from "../export/contract";
 import { resolveFrame, type SkinId } from "../skin/frames";
@@ -221,7 +221,12 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
           push({ severity: "warning", code: "budget.edges", message: `页面 ${page.id} 有 ${edges.length} 条边，超过 ${EDGE_BUDGET}，建议拆页`, loc: ploc });
         }
         const chrome = 4 + (pageIndex > 0 ? 1 : 0) + (pageIndex < chapter.pages.length - 1 ? 1 : 0);
-        if (campaign.chapters.length + onPage.length + chrome + edges.length > BUTTON_WARN) {
+        const actionSlots = campaign.chapters.length + onPage.length + chrome;
+        const slotCount = 1 + actionSlots + edges.length + (campaign.quests.length ? DETAIL_SLOTS : 0);
+        if (slotCount > 500) {
+          push({ severity: "error", code: "budget.slots", message: `页面 ${page.id} 需要 ${slotCount} 个容器槽，超过 500 个槽位上限`, loc: ploc });
+        }
+        if (actionSlots > BUTTON_WARN) {
           push({ severity: "warning", code: "budget.buttons", message: `页面 ${page.id} 的表单按钮较多，需在目标客户端确认上限`, loc: ploc });
         }
         const seen = new Set<string>();
