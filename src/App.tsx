@@ -454,12 +454,12 @@ function Inspector() {
     return <div>
     <p className="pack-label">{uiText("连线")}</p>
     <label className="field">{uiText("路径类型")}
-      <select value={edge?.route ?? (edge?.waypoints?.length ? "manual" : "orthogonal")} onChange={event => {
+      <select value={edge?.route ?? (edge?.waypoints?.length ? "manual" : "tree")} onChange={event => {
         const route = event.target.value;
-        if (route === "diagonal" || route === "angled" || route === "orthogonal" || route === "manual") state.setEdgeRoute(selection.index, route);
+        if (route === "tree" || route === "diagonal" || route === "angled" || route === "orthogonal" || route === "manual") state.setEdgeRoute(selection.index, route);
       }}>
         <option value="diagonal">{uiText("45° 斜线")}</option><option value="angled">{uiText("多角度斜线")}</option>
-        <option value="orthogonal">{uiText("直角折线")}</option><option value="manual">{uiText("手动路径")}</option>
+        <option value="tree">{uiText("树状分支")}</option><option value="orthogonal">{uiText("直角折线")}</option><option value="manual">{uiText("手动路径")}</option>
       </select>
     </label>
     <p>{uiText("双击连线添加拐点并切换为手动路径，拖动白点调整。")}</p>

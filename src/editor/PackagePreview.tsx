@@ -349,7 +349,9 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
     });
     height += 4;
     const hoverPanel = highlight?.type === "panel" && rows.length ? drawControl("reward-tooltip", {
-      ...highlight, size: [width, height], controls: [
+      ...highlight, offset: [Number(highlight.offset?.[0] ?? 10) - width / 2,
+        Number(highlight.offset?.[1] ?? 24) - (Number(highlight.offset?.[1]) < 0 ? height : 0)],
+      size: [width, height], controls: [
         { background: { type: "image", texture: VANILLA_TOOLTIP, size: ["100%", "100%"] } }, ...previewLines,
       ],
     }, rect, scene, slot) : null;

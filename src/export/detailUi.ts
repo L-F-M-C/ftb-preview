@@ -39,10 +39,9 @@ export function tooltipBounds(x: number, y: number, text: readonly string[], pan
   const width = contentWidth + 10;
   const titleHeight = Math.min(panelHeight - 28, rows * 11);
   const height = 9 + titleHeight;
-  const left = x + width <= 346 ? 0 : Math.max(4 - x, 20 - width);
-  const top = y + 24 + height <= panelHeight - 4 ? 24 :
-    y - height - 4 >= 4 ? -height - 4 : Math.max(4 - y, panelHeight - height - 4 - y);
-  return { left, top, width, height, titleHeight };
+  const center = Math.max(4 + width / 2, Math.min(346 - width / 2, x + 10)) - x;
+  const above = y + 24 + height > panelHeight - 4 && y >= height + 8;
+  return { center, above, width, height };
 }
 
 function tooltipButton(actionSlot: number, x: number, y: number, title: string, hint: string, language?: LangPack, progressSlot?: number): UiControl {
@@ -50,7 +49,8 @@ function tooltipButton(actionSlot: number, x: number, y: number, title: string, 
   const text = [language?.en_US[title], language?.zh_CN[title]].filter((value): value is string => value !== undefined);
   const hints = [language?.en_US[hint], language?.zh_CN[hint]].filter((value): value is string => !!value);
   const layout = tooltipBounds(x, y, [...text, ...hints]);
-  const { left, top, width, height } = layout;
+  const { center, above } = layout;
+  const textAnchor = above ? "bottom_middle" : "top_middle";
   const active = button("claim", actionSlot, x, y, size, enabled).controls![2].press;
   active.size = [size, size];
   const line: UiControl = { type: "label", text: title, localize: true, max_size: [165, 180], allow_clipping: false };
@@ -60,9 +60,10 @@ function tooltipButton(actionSlot: number, x: number, y: number, title: string, 
       "(#hover_text - '§f' - '§o' - '§r' - '|done|' - '|pending|' - '|ready|' - '|enabled|')", "#text")],
   };
   const content = (hint?: string): Record<string, UiControl>[] => [
-    { background: { ...image("chest_panel_shade"), texture: VANILLA_TOOLTIP, size: ["100%sm + 8px", "100%sm + 8px"], layer: 0 } },
+    { background: { ...image("chest_panel_shade"), texture: VANILLA_TOOLTIP, size: ["100%sm + 8px", "100%sm + 8px"],
+      anchor_to: textAnchor, offset: [0, 0], layer: 0 } },
     { body_text: {
-      ...box(4, 4, "100%c", "100%c"), type: "stack_panel", orientation: "vertical", layer: 1,
+      ...box(0, above ? -4 : 4, "100%c", "100%c"), anchor_to: textAnchor, type: "stack_panel", orientation: "vertical", layer: 1,
       collection_name: collection,
       controls: [
         { name: line },
@@ -72,8 +73,7 @@ function tooltipButton(actionSlot: number, x: number, y: number, title: string, 
     } },
   ];
   const highlight = {
-    ...box(left, top, 1, 1), type: "panel", layer: 18, allow_clipping: false,
-    $preview_width: width, $preview_height: height,
+    ...box(center, above ? -4 : 24, 1, 1), type: "panel", layer: 18, allow_clipping: false,
   } satisfies UiControl;
   active.controls = [{ highlight: { ...highlight, controls: content(hint) } }];
   // A separate hover target omits container button mappings until the action is available.

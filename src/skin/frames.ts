@@ -12,7 +12,8 @@ export function visualFrameShape(skin: SkinId, shape: Shape): Shape {
 export function resolveFrame(skin: SkinId, shape: Shape, state: QuestState): string | undefined {
   if (!shapes.includes(shape)) return undefined;
   const frame = visualFrameShape(skin, shape);
-  const phase = state === "claimable" ? "active" : state;
+  if (state === "claimable") return `${TEMPLATE_TEXTURES}${FRAME_PREFIX}${frame}_claimable.png`;
+  const phase = state;
   if (frame === "normal" || frame === "milestone") {
     return `${TEMPLATE_TEXTURES}${FRAME_PREFIX}${frame}_${phase}.png`;
   }

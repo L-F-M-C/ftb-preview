@@ -175,7 +175,7 @@ try {
     const connection = desktop.locator('[data-edge="ready:supplies"]');
     await connection.dispatchEvent("pointerdown", { button: 0 });
     const routeMode = desktop.getByRole("combobox", { name: "路径类型" });
-    assert.equal(await routeMode.inputValue(), "orthogonal");
+    assert.equal(await routeMode.inputValue(), "tree");
     const orthogonal = await connection.getAttribute("points");
     await routeMode.selectOption("diagonal");
     assert.notEqual(await connection.getAttribute("points"), orthogonal);
@@ -291,6 +291,10 @@ try {
     await reward.hover();
     assert.equal(await reward.locator(".json-ui-button-hover").evaluate(element => getComputedStyle(element).opacity), "1");
     await reward.getByText(/经验/).waitFor();
+    const rewardIcon = await reward.boundingBox();
+    const rewardTooltip = await reward.locator('[data-ui-control="reward-tooltip"]').boundingBox();
+    assert(Math.abs(rewardIcon.x + rewardIcon.width / 2 - rewardTooltip.x - rewardTooltip.width / 2) <= 1);
+    assert(rewardTooltip.y >= rewardIcon.y + rewardIcon.height);
     await detail.getByRole("button", { name: "返回" }).click();
     await desktop.getByRole("button", { name: "编辑", exact: true }).click();
     await desktop.locator(".editor-tree").getByRole("button", { name: "加页面" }).click();

@@ -174,7 +174,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     const quests = campaign?.quests.filter((quest) => quest.chapterId === page.chapterId && quest.pageId === page.pageId) ?? [];
     const geometry = pageEdges(input.config, page.campaignId, page.chapterId, page.pageId);
     page.edges.forEach((edge, index) => {
-      const points = edgePolyline(quests, geometry[index] ?? edge, input.skin.id);
+      const points = edgePolyline(quests, geometry[index] ?? edge, input.skin.id, geometry);
       for (const state of EDGE_STATES) {
         const texture = edgeTexture(page.width, page.height, points, state);
         put(`Quests_RP/textures/tzgq/${edge.texture}_${state}.png`, texture.bytes);

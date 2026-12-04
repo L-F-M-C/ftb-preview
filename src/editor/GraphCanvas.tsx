@@ -237,7 +237,7 @@ export function GraphCanvas({ simulation }: { simulation: Simulation }) {
               draftPoint?.index === index && draftPoint.point === pointIndex ? draftPoint : point);
             const points = edgePolyline(
               draftNode ? quests.map((quest) => quest.id === draftNode.id ? { ...quest, ...draftNode } : quest) : quests,
-              { ...edge, waypoints }, skinId,
+              { ...edge, waypoints }, skinId, edges,
             );
             const from = quests.find((quest) => quest.id === edge.from);
             const to = quests.find((quest) => quest.id === edge.to);

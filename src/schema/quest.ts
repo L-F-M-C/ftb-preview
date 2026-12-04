@@ -28,7 +28,7 @@ const edge = z
     from: configId,
     to: configId,
     waypoints: z.array(point).optional(),
-    route: z.enum(["diagonal", "angled", "orthogonal", "manual"]).optional(),
+    route: z.enum(["tree", "diagonal", "angled", "orthogonal", "manual"]).optional(),
   })
   .strict();
 

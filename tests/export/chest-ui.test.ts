@@ -78,6 +78,8 @@ it("exports the native chest route and rejects a swapped fixed container slot", 
     .toBeGreaterThan(body.controls.find((group: Record<string, unknown>) => group.goals).goals.offset[1]);
   const first = page.controls.find((group: Record<string, unknown>) => group.sidebar_content)
     .sidebar_content.controls.find((group: Record<string, unknown>) => group.action_0).action_0;
+  expect(first.controls.find((group: Record<string, unknown>) => group.claim_badge).claim_badge.texture)
+    .toBe("textures/tzgq/start_badge_complete");
   expect(first.controls.find((group: Record<string, unknown>) => group.claim_badge).claim_badge
     .bindings.map((binding: { source_property_name?: string }) => binding.source_property_name).join(" ")).toContain("|chapter_claimable|");
   first.controls.find((group: Record<string, unknown>) => group.press).press.collection_index = 2;
@@ -103,8 +105,8 @@ it("sizes bilingual tooltips and flips them inside the panel", () => {
   const long = tooltipBounds(325, 174, ["一段更长的奖励说明。".repeat(6), "A reward"]);
   expect(long.width).toBeGreaterThan(short.width);
   expect(long.height).toBeGreaterThan(short.height);
-  expect(long.left).toBeLessThan(0);
-  expect(long.top).toBeLessThan(0);
-  expect(325 + long.left + long.width).toBeLessThanOrEqual(346);
-  expect(174 + long.top).toBeGreaterThanOrEqual(4);
+  expect(long.center).toBeLessThan(10);
+  expect(long.above).toBe(true);
+  expect(325 + long.center + long.width / 2).toBeLessThanOrEqual(346);
+  expect(174 - long.height - 4).toBeGreaterThanOrEqual(4);
 });

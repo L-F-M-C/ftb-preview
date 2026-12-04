@@ -2,18 +2,22 @@ import { visualFrameShape, type SkinId } from "../skin/frames";
 import type { Edge, Shape } from "../schema/quest";
 import { frameSize, NODE_SIZE, type Point } from "./geometry";
 
+type RouteEdge = Pick<Edge, "from" | "to" | "route"> & { waypoints?: readonly Point[] };
+
 type Node = Point & { id: string; shape?: Shape; frameSize?: number };
 
 export function edgePolyline(
   quests: readonly Node[],
-  edge: Pick<Edge, "from" | "to" | "route"> & { waypoints?: readonly Point[] },
+  edge: RouteEdge,
   skin: SkinId = "prototype",
+  siblings: readonly RouteEdge[] = [],
 ): Point[] {
   const from = quests.find((quest) => quest.id === edge.from);
   const to = quests.find((quest) => quest.id === edge.to);
   if (!from || !to) return [];
-  const route = edge.route ?? (edge.waypoints?.length ? "manual" : "orthogonal");
-  const path = [from, ...routeBends(from, to, route, edge.waypoints), to];
+  const route = edge.route ?? (edge.waypoints?.length ? "manual" : "tree");
+  const bends = route === "tree" ? fork(from, to, quests, siblings) : routeBends(from, to, route, edge.waypoints);
+  const path = [from, ...bends, to];
   const start = exitFrame(from, path, skin);
   const end = exitFrame(to, [...path].reverse(), skin);
   if (!start || !end) return [];
@@ -25,8 +29,30 @@ export function edgePolyline(
     .filter((point, index, points) => index === 0 || point.x !== points[index - 1].x || point.y !== points[index - 1].y);
 }
 
+function fork(from: Node, to: Node, quests: readonly Node[], edges: readonly RouteEdge[]): Point[] {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const axis = Math.abs(dx) >= Math.abs(dy) ? "x" : "y";
+  const direction = Math.sign(to[axis] - from[axis]);
+  const leaves = edges.flatMap(edge => {
+    if (edge.from !== from.id || (edge.route ? edge.route !== "tree" : edge.waypoints?.length)) return [];
+    const leaf = quests.find(node => node.id === edge.to);
+    return leaf && direction * (leaf[axis] - from[axis]) > 0 &&
+      (axis === "x" ? Math.abs(leaf.x - from.x) >= Math.abs(leaf.y - from.y) :
+        Math.abs(leaf.y - from.y) > Math.abs(leaf.x - from.x)) ? [leaf] : [];
+  });
+  if (leaves.length < 2) return [];
+  const clear = Math.min(...leaves.map(leaf => direction * (leaf[axis] - from[axis]) - frameSize(leaf) / 2));
+  const half = frameSize(from) / 2;
+  if (clear <= half + 8) return [];
+  // Give sibling edges one shared trunk. Keep branches clear of the nearest node.
+  const length = Math.round(half + (clear - half) * 0.45);
+  return [{ ...from, [axis]: from[axis] + length * direction }];
+}
+
 export function routeBends(from: Point, to: Point, route: NonNullable<Edge["route"]>, waypoints: readonly Point[] = []): readonly Point[] {
   if (route === "manual") return waypoints;
+  if (route === "tree") return [];
   const dx = to.x - from.x;
   const dy = to.y - from.y;
   if (!dx || !dy) return [];

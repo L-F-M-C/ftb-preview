@@ -1,6 +1,7 @@
 import { useEditor } from "../store/editorStore";
 
 const english: Record<string, string> = {
+  "树状分支": "Tree branches",
   "正在恢复本地项目…": "Restoring local project…",
   "编辑面板": "Editor panels",
   "项目 / 章节": "Project / Chapters",

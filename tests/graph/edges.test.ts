@@ -8,11 +8,11 @@ describe("edge geometry", () => {
     const config = loadSampleConfig();
     const quests = config.campaigns[0].quests;
     const [toSupplies, toHunter] = pageEdges(config, "trail", "start", "route");
-    const beforeSupplies = edgePolyline(quests, toSupplies);
-    const beforeHunter = edgePolyline(quests, toHunter);
+    const beforeSupplies = edgePolyline(quests, { ...toSupplies, route: "orthogonal" });
+    const beforeHunter = edgePolyline(quests, { ...toHunter, route: "orthogonal" });
     quests.find((quest) => quest.id === "supplies")!.x += 8;
-    const afterSupplies = edgePolyline(quests, toSupplies);
-    const afterHunter = edgePolyline(quests, toHunter);
+    const afterSupplies = edgePolyline(quests, { ...toSupplies, route: "orthogonal" });
+    const afterHunter = edgePolyline(quests, { ...toHunter, route: "orthogonal" });
     expect(afterSupplies[afterSupplies.length - 1]).not.toEqual(beforeSupplies[beforeSupplies.length - 1]);
     expect(afterHunter).toEqual(beforeHunter);
     expect(afterSupplies[0]).toEqual(beforeSupplies[0]);
@@ -42,4 +42,23 @@ it("routes axis-first 45° and free-angle paths and retains manual points", () =
   expect(routeBends(start, end, "angled")).toEqual([{ x: 53, y: 20 }]);
   expect(routeBends(end, start, "diagonal")).toEqual([{ x: 60, y: 60 }]);
   expect(routeBends(start, end, "manual", [{ x: 35, y: 40 }])).toEqual([{ x: 35, y: 40 }]);
+});
+
+it("shares a trunk before fanning out to each node rim", () => {
+  const nodes = [
+    { id: "root", x: 36, y: 60, shape: "circle" },
+    { id: "a", x: 112, y: 40, shape: "circle" },
+    { id: "b", x: 112, y: 91, shape: "circle" },
+  ] as const;
+  const edges = [{ from: "root", to: "a" }, { from: "root", to: "b" }];
+  const [a, b] = edges.map(edge => edgePolyline(nodes, edge, "adrift", edges));
+  expect(a.slice(0, 2)).toEqual(b.slice(0, 2));
+  expect(a).toHaveLength(3);
+  expect(b).toHaveLength(3);
+  expect(a[2].y).toBeLessThan(a[1].y);
+  expect(b[2].y).toBeGreaterThan(b[1].y);
+  for (const [path, node] of [[a, nodes[1]], [b, nodes[2]]] as const) {
+    const end = path.at(-1)!;
+    expect(Math.abs(Math.hypot(end.x - node.x, end.y - node.y) - 17)).toBeLessThan(1);
+  }
 });
