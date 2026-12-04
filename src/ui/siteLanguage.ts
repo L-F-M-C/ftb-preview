@@ -1,6 +1,19 @@
 import { useEditor } from "../store/editorStore";
 
 const english: Record<string, string> = {
+  "显示在章节列表的分组标题。": "Shown as a heading in the chapter list.",
+  "选择独立记录或队伍共享进度。": "Choose individual or shared team progress.",
+  "选择完成全部还是任一依赖后解锁。": "Unlock after all prerequisites or any one prerequisite is complete.",
+  "勾选此任务的前置任务。": "Select the prerequisites for this quest.",
+  "条件类型": "Condition type",
+  "选择玩家如何满足这项目标。": "Choose how the player meets this objective.",
+  "提交时从背包扣除所需物品。": "Removes the required items when submitted.",
+  "奖励类型": "Reward type",
+  "选择领取后发放物品或经验。": "Choose items or experience for the reward.",
+  "经验单位": "Experience unit",
+  "点数": "Points",
+  "等级": "Levels",
+  "经验点数与玩家等级按不同单位计算。": "Choose whether the amount represents points or player levels.",
   "显示在任务详情的标题栏。": "Shown in the quest detail title bar.",
   "说明任务目标与背景。": "Describe the quest goals and context.",
   "页面横向可摆放节点的范围。": "Horizontal space available for nodes.",

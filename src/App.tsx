@@ -1,3 +1,4 @@
+import { publicUrl } from "./publicUrl";
 import { uiText } from "./ui/siteLanguage";
 import { DEFAULT_SIMULATION } from "./editor/guiLayout";
 import { pageEdges } from "./schema/edges";
@@ -231,6 +232,7 @@ function TopBar({ issues, advanced, setAdvanced, showIssues }: {
         <label className="field">{uiText("项目模板")}<select value={template} onChange={event => setTemplate(event.target.value === "sample" ? "sample" : "blank")}>
           <option value="blank">{uiText("空白")}</option><option value="sample">{uiText("示例模板")}</option>
         </select></label>
+        {template === "sample" && <a className="ghost" href={publicUrl("downloads/tzgq-tree-preview.mcaddon")} download>{uiText("下载实机原包")}</a>}
       </Modal>}
       {shortcuts && <Modal title={uiText("快捷键说明")} onClose={() => setShortcuts(false)} onSubmit={() => setShortcuts(false)} footer={<button className="modal-action">{uiText("关闭")}</button>}>
         <dl className="shortcut-list">
@@ -522,18 +524,20 @@ function Inspector({ advanced }: { advanced: boolean }) {
     <p className="pack-label">{uiText("章节")}</p>
     <Field label={uiText("章节名称")} value={text(chapter.titleKey)} onCommit={(value) => state.setLang(state.editLocale, chapter.titleKey, value)} />
     <label className="field">{uiText("章节图标")}
-      <input list="icon-options" defaultValue={chapter.icon} key={chapter.id + chapter.icon} onBlur={(event) => state.setChapterIcon(chapter.id, event.target.value)} />
+      <input aria-label={uiText("章节图标")} list="icon-options" defaultValue={chapter.icon} key={chapter.id + chapter.icon} onBlur={(event) => state.setChapterIcon(chapter.id, event.target.value)} />
+      <Caption text="显示在游戏的章节列表。" />
     </label>
     <IconOptions />
   </>;
   if (selection?.kind === "campaign") return <>
     <p className="pack-label">{uiText("任务系列")}</p>
-    <Field label={uiText("标题")} value={text(campaign.titleKey)} onCommit={(value) => state.setLang(state.editLocale, campaign.titleKey, value)} />
-    {advanced && <details><summary>{uiText("技术")}</summary><label className="field">{uiText("系列 ID")}<input readOnly value={campaign.id} /></label>
+    <Field hint={uiText("显示在章节列表的分组标题。")} label={uiText("标题")} value={text(campaign.titleKey)} onCommit={(value) => state.setLang(state.editLocale, campaign.titleKey, value)} />
+    {advanced && <details><summary>{uiText("技术")}</summary><label className="field">{uiText("系列 ID")}<input aria-label={uiText("系列 ID")} readOnly value={campaign.id} /><Caption text="用于依赖和存档识别。" /></label>
     <label className="field">{uiText("进度模式")}
-      <select value={campaign.progressMode} onChange={(event) => setMessage(state.setProgress(event.target.value as "solo" | "team"))}>
+      <select aria-label={uiText("进度模式")} value={campaign.progressMode} onChange={(event) => setMessage(state.setProgress(event.target.value as "solo" | "team"))}>
         <option value="solo">{uiText("单人")}</option><option value="team">{uiText("队伍")}</option>
       </select>
+      <Caption text="选择独立记录或队伍共享进度。" />
     </label>
     {message && <p role="alert">{message}</p>}
     {state.progressModeLocked && <button className="ghost" onClick={() => setUnlocking(true)}>{uiText("解锁进度模式")}</button>}
@@ -573,13 +577,15 @@ function QuestForm({ quest, quests, campaignId, advanced, onChange }: { quest: Q
       </details>
       {advanced && <details><summary>{uiText("依赖")}</summary>
       <label className="block">{uiText("依赖组合")}
-        <select className="mt-1 w-full rounded bg-stone-800 px-2 py-1" value={questDepMode(quest)} onChange={(event) => onChange({ depMode: event.target.value as "all" | "any" })}>
+        <select aria-label={uiText("依赖组合")} className="mt-1 w-full rounded bg-stone-800 px-2 py-1" value={questDepMode(quest)} onChange={(event) => onChange({ depMode: event.target.value as "all" | "any" })}>
           <option value="all">{uiText("全部")}</option>
           <option value="any">{uiText("任一")}</option>
         </select>
+        <Caption text="选择完成全部还是任一依赖后解锁。" />
       </label>
       <div>
         <div className="mb-1">{uiText("依赖")}</div>
+        <Caption text="勾选此任务的前置任务。" />
         {quests.filter((entry) => entry.id !== quest.id).map((entry) => {
           const cross = entry.chapterId !== quest.chapterId || entry.pageId !== quest.pageId;
           const on = quest.deps.includes(entry.id);
@@ -636,7 +642,7 @@ function Conditions({ quest, onChange }: { quest: Quest; onChange: (patch: Parti
       <div className="mb-1 flex justify-between">{uiText("条件")} <button onClick={() => onChange({ conditions: [...quest.conditions, { id: `cond_${quest.conditions.length + 1}`, type: "checkmark" }] })}>{uiText("添加")}</button></div>
       {quest.conditions.map((condition, index) => (
         <div key={condition.id} className="mb-2 rounded border border-stone-700 p-2">
-          <select className="w-full bg-stone-800" value={condition.type} onChange={(event) => {
+          <label className="field">{uiText("条件类型")}<select aria-label={uiText("条件类型")} className="w-full bg-stone-800" value={condition.type} onChange={(event) => {
             const type = event.target.value as Condition["type"];
             const next = { ...blankCondition(condition.id, type) };
             const conditions = quest.conditions.slice();
@@ -644,13 +650,13 @@ function Conditions({ quest, onChange }: { quest: Quest; onChange: (patch: Parti
             onChange({ conditions });
           }}>
             {["collect", "kill", "reach_dimension", "reach_biome", "checkmark"].map((type) => <option key={type}>{type}</option>)}
-          </select>
+          </select><Caption text="选择玩家如何满足这项目标。" /></label>
           {"itemId" in condition && <Field label={uiText("物品")} value={condition.itemId} onCommit={(itemId) => replaceCondition(quest, index, { ...condition, itemId }, onChange)} />}
           {"entityId" in condition && <Field label={uiText("实体")} value={condition.entityId} onCommit={(entityId) => replaceCondition(quest, index, { ...condition, entityId }, onChange)} />}
           {"dimensionId" in condition && <Field label={uiText("维度")} value={condition.dimensionId ?? ""} onCommit={(dimensionId) => replaceCondition(quest, index, { ...condition, dimensionId }, onChange)} />}
           {"biomeId" in condition && <Field label={uiText("群系")} value={condition.biomeId} onCommit={(biomeId) => replaceCondition(quest, index, { ...condition, biomeId }, onChange)} />}
           {"count" in condition && <Field label={uiText("数量")} value={String(condition.count)} onCommit={(value) => replaceCondition(quest, index, { ...condition, count: Number(value) }, onChange)} />}
-          {condition.type === "collect" && <label className="mt-1 flex gap-2"><input type="checkbox" checked={condition.consume === true} onChange={(event) => replaceCondition(quest, index, { ...condition, consume: event.target.checked }, onChange)} />{uiText("消耗")}</label>}
+          {condition.type === "collect" && <div><label className="mt-1 flex gap-2"><input type="checkbox" checked={condition.consume === true} onChange={(event) => replaceCondition(quest, index, { ...condition, consume: event.target.checked }, onChange)} />{uiText("消耗")}</label><Caption text="提交时从背包扣除所需物品。" /></div>}
           <button className="mt-1 text-stone-500" onClick={() => onChange({ conditions: quest.conditions.filter((_, item) => item !== index) })}>{uiText("删除")}</button>
         </div>
       ))}
@@ -664,7 +670,7 @@ function Rewards({ quest, onChange }: { quest: Quest; onChange: (patch: Partial<
       <div className="mb-1 flex justify-between">{uiText("奖励")} <button onClick={() => onChange({ rewards: [...quest.rewards, { id: `reward_${quest.rewards.length + 1}`, type: "item", itemId: "minecraft:torch", count: 1 }] })}>{uiText("添加")}</button></div>
       {quest.rewards.map((reward, index) => (
         <div key={reward.id} className="mb-2 rounded border border-stone-700 p-2">
-          <select className="w-full bg-stone-800" value={reward.type} onChange={(event) => {
+          <label className="field">{uiText("奖励类型")}<select aria-label={uiText("奖励类型")} className="w-full bg-stone-800" value={reward.type} onChange={(event) => {
             const rewards = quest.rewards.slice();
             rewards[index] = event.target.value === "xp"
               ? { id: reward.id, type: "xp", amount: 1, unit: "points" }
@@ -673,7 +679,7 @@ function Rewards({ quest, onChange }: { quest: Quest; onChange: (patch: Partial<
           }}>
             <option value="item">{uiText("物品")}</option>
             <option value="xp">{uiText("经验")}</option>
-          </select>
+          </select><Caption text="选择领取后发放物品或经验。" /></label>
           {reward.type === "item" && <Field label={uiText("物品")} value={reward.itemId} onCommit={(itemId) => {
             const rewards = quest.rewards.slice();
             rewards[index] = { ...reward, itemId };
@@ -684,11 +690,11 @@ function Rewards({ quest, onChange }: { quest: Quest; onChange: (patch: Partial<
             rewards[index] = reward.type === "item" ? { ...reward, count: Number(value) } : { ...reward, amount: Number(value) };
             onChange({ rewards });
           }} />
-          {reward.type === "xp" && <select className="mt-1 w-full bg-stone-800" value={reward.unit} onChange={(event) => {
+          {reward.type === "xp" && <label className="field">{uiText("经验单位")}<select aria-label={uiText("经验单位")} className="mt-1 w-full bg-stone-800" value={reward.unit} onChange={(event) => {
             const rewards = quest.rewards.slice();
             rewards[index] = { ...reward, unit: event.target.value as "points" | "levels" };
             onChange({ rewards });
-          }}><option value="points">points</option><option value="levels">levels</option></select>}
+          }}><option value="points">{uiText("点数")}</option><option value="levels">{uiText("等级")}</option></select><Caption text="经验点数与玩家等级按不同单位计算。" /></label>}
         </div>
       ))}
     </div>
@@ -938,6 +944,10 @@ const fieldHelp: Record<string, string> = {
   "章节名称": "显示在游戏的章节列表。",
   "重命名项目": "只用于本浏览器的项目列表。",
 };
+
+function Caption({ text }: { text: string }) {
+  return <small className="field-hint">{uiText(text)}</small>;
+}
 
 function Field({ label, value, onCommit, hint }: { label: string; value: string; hint?: string; onCommit: (value: string) => void }) {
   const help = Object.keys(fieldHelp).find(key => uiText(key) === label);
