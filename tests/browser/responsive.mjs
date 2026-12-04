@@ -128,6 +128,10 @@ try {
 
     const desktop = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await desktop.goto(url);
+    await desktop.getByRole("button", { name: "网站语言" }).click();
+    await desktop.getByRole("button", { name: "Package preview", exact: true }).waitFor();
+    await desktop.getByRole("button", { name: "Site language" }).click();
+    await desktop.getByRole("combobox", { name: "预览语言" }).selectOption("en_US");
     await desktop.locator(".quest-book").waitFor();
     assert(await desktop.locator(".pack-col").isVisible());
     assert(await desktop.locator(".prop-col").isVisible());
@@ -149,11 +153,33 @@ try {
     await assertPageRatio(158, 120);
     const readyFrame = await desktop.locator('[data-quest="ready"] .node-frame').getAttribute("href");
     assert.match(readyFrame, /background_uncomplete_circle\.png$/);
+    const readyArtwork = desktop.locator('[data-quest="ready"] .node-frame');
+    await readyArtwork.click();
+    await desktop.locator(".inspector-quest summary", { hasText: "外观" }).click();
+    const sizeField = desktop.getByRole("spinbutton", { name: "底框大小" });
+    await sizeField.fill("40");
+    await sizeField.blur();
+    await desktop.locator('[data-quest="ready"][transform*="1.176"]').waitFor();
+    const editingWidth = (await readyArtwork.boundingBox()).width;
     await desktop.getByRole("button", { name: "包内预览" }).click();
     const readyButton = desktop.getByRole("button", { name: "Set Out", exact: true });
     assert.equal(await readyButton.evaluate((button) => button.parentElement.querySelector(".tzgq-frame").dataset.texture),
       "textures/tzgq/start_frame_normal_active");
+    assert(Math.abs((await readyButton.boundingBox()).width - editingWidth) <= 2);
     await desktop.getByRole("button", { name: "编辑", exact: true }).click();
+    await readyArtwork.click();
+    const appearance = desktop.locator(".inspector-quest details", { has: desktop.getByText("外观", { exact: true }) });
+    if ((await appearance.getAttribute("open")) === null) await appearance.locator("summary").click();
+    await sizeField.fill("34");
+    await sizeField.blur();
+    const connection = desktop.locator('[data-edge="ready:supplies"]');
+    await connection.dispatchEvent("pointerdown", { button: 0 });
+    const routeMode = desktop.getByRole("combobox", { name: "路径类型" });
+    assert.equal(await routeMode.inputValue(), "orthogonal");
+    const orthogonal = await connection.getAttribute("points");
+    await routeMode.selectOption("diagonal");
+    assert.notEqual(await connection.getAttribute("points"), orthogonal);
+    await routeMode.selectOption("orthogonal");
 
     await desktop.getByRole("button", { name: "layout_demo", exact: true }).click();
     await assertPageRatio(512, 200);

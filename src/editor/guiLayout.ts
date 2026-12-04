@@ -12,3 +12,12 @@ export function computeGuiLayout(resolution: Size, guiScale: GuiScale, shell: Si
     origin: { x: (screen.width - shell.width) / 2, y: (screen.height - shell.height) / 2 },
   };
 }
+
+export function simulationMetrics(area: Size, resolution: Size, guiScale: GuiScale, page: Size) {
+  const gui = computeGuiLayout(resolution, guiScale, { width: (page.width + 15) / .75 + 16, height: page.height + 73 });
+  const displayScale = Math.min(area.width / resolution.width, area.height / resolution.height, 1);
+  return { gui, displayScale, pixelsPerUnit: gui.scale * displayScale };
+}
+
+export type Simulation = { resolution: Size; guiScale: GuiScale };
+export const DEFAULT_SIMULATION: Simulation = { resolution: { width: 1920, height: 1080 }, guiScale: "auto" };

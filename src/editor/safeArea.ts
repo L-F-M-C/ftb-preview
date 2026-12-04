@@ -1,5 +1,5 @@
 import canvas from "../../public/template/Quests_RP/textures/tzgq/start_shell.json";
-import { NODE_HALF, type Point } from "./geometry";
+import { frameSize, NODE_HALF, type Point } from "./geometry";
 
 const [left, top, right, bottom] = canvas.nineslice_size;
 
@@ -9,8 +9,9 @@ export function pageSafeArea(page: { width: number; height: number }) {
   return { x: left, y: top, width: Math.max(0, page.width - left - right), height: Math.max(0, page.height - top - bottom) };
 }
 
-export function inPageSafeArea(point: Point, page: { width: number; height: number }) {
+export function inPageSafeArea(point: Point & { frameSize?: number }, page: { width: number; height: number }) {
   const { x, y, width, height } = pageSafeArea(page);
-  return point.x - NODE_HALF >= x && point.y - NODE_HALF >= y
-    && point.x + NODE_HALF <= x + width && point.y + NODE_HALF <= y + height;
+  const half = frameSize(point) / 2;
+  return point.x - half >= x && point.y - half >= y
+    && point.x + half <= x + width && point.y + half <= y + height;
 }

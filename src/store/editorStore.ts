@@ -50,6 +50,8 @@ type EditorState = {
   notifyPlacement: () => void;
   locale: keyof LangPack;
   clipboard: Clipboard | null;
+  siteLocale: keyof LangPack;
+  setSiteLocale: (locale: keyof LangPack) => void;
   setLocale: (locale: keyof LangPack) => void;
   resizePage: (width: number, height: number) => void;
   generateChain: (count: number, axis?: "x" | "y", after?: string, at?: { x: number; y: number }) => boolean;
@@ -159,7 +161,13 @@ export const useEditor = create<EditorState>((set, get) => {
     selection: null,
     placementMessage: "",
     notifyPlacement() { set({ placementMessage: "当前位置没有足够空间。可移动节点或在页面属性中扩大页面。" }); },
-    locale: "en_US",
+    locale: "zh_CN",
+    siteLocale: typeof localStorage !== "undefined" && localStorage.getItem("tzgq.siteLocale") === "en_US" ? "en_US" : "zh_CN",
+    setSiteLocale(locale) {
+      set({ siteLocale: locale, locale });
+      if (typeof localStorage !== "undefined") localStorage.setItem("tzgq.siteLocale", locale);
+      void persistSession(get());
+    },
     clipboard: null,
     setLocale(locale) { set({ locale }); void persistSession(get()); },
     resizePage(width, height) {
@@ -331,7 +339,7 @@ export const useEditor = create<EditorState>((set, get) => {
         pan: { x: session?.panX ?? 0, y: session?.panY ?? 0 },
         preview: (session?.preview as PreviewMode) || "derived",
         display: session?.display ?? "graph",
-        locale: session?.locale ?? "en_US",
+        locale: session?.locale ?? get().siteLocale,
         selection: typeof session?.selection === "string" ? { kind: "quest", id: session.selection } : session?.selection ?? null,
         history: session?.history?.length ? session.history : [{ config, lang }],
         historyIndex: session?.history?.length ? session.historyIndex : 0,
@@ -433,7 +441,8 @@ export const useEditor = create<EditorState>((set, get) => {
       const nx = Math.round(x);
       const ny = Math.round(y);
       if (!Number.isFinite(nx) || !Number.isFinite(ny)) return false;
-      if (quests.some((quest) => quest.id !== id && boxesOverlap(quest, { x: nx, y: ny }))) return false;
+      const target = quests.find(quest => quest.id === id);
+      if (!target || quests.some(quest => quest.id !== id && boxesOverlap(quest, { ...target, x: nx, y: ny }))) return false;
       commit(mapQuests(config, campaignId, (quest) => quest.id === id ? { ...quest, x: nx, y: ny } : quest), get().lang);
       return true;
     },

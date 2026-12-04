@@ -1,8 +1,8 @@
 import { visualFrameShape, type SkinId } from "../skin/frames";
 import type { Edge, Shape } from "../schema/quest";
-import { NODE_HALF, type Point } from "./geometry";
+import { frameSize, NODE_SIZE, type Point } from "./geometry";
 
-type Node = Point & { id: string; shape?: Shape };
+type Node = Point & { id: string; shape?: Shape; frameSize?: number };
 
 export function edgePolyline(
   quests: readonly Node[],
@@ -12,7 +12,7 @@ export function edgePolyline(
   const from = quests.find((quest) => quest.id === edge.from);
   const to = quests.find((quest) => quest.id === edge.to);
   if (!from || !to) return [];
-  const route = edge.route ?? (edge.waypoints?.length ? "manual" : "diagonal");
+  const route = edge.route ?? (edge.waypoints?.length ? "manual" : "orthogonal");
   const path = [from, ...routeBends(from, to, route, edge.waypoints), to];
   const start = exitFrame(from, path, skin);
   const end = exitFrame(to, [...path].reverse(), skin);
@@ -29,8 +29,9 @@ export function routeBends(from: Point, to: Point, route: NonNullable<Edge["rout
   if (route === "manual") return waypoints;
   const dx = to.x - from.x;
   const dy = to.y - from.y;
-  if (!dx || !dy || Math.abs(dx) === Math.abs(dy)) return [];
+  if (!dx || !dy) return [];
   if (route === "orthogonal") return [{ x: to.x, y: from.y }];
+  if (Math.abs(dx) === Math.abs(dy)) return [];
   const excess = Math.abs(Math.abs(dx) - Math.abs(dy));
   if (route === "angled") {
     return Math.abs(dx) > Math.abs(dy)
@@ -46,7 +47,7 @@ function exitFrame(node: Node, path: readonly Point[], skin: SkinId) {
   const shape = visualFrameShape(skin, node.shape ?? "normal");
   const prototype = shape === "normal" || shape === "milestone";
   // The legacy sprites have transparent padding. Their foreground occupies 20 px.
-  const half = prototype ? 10 : NODE_HALF;
+  const half = frameSize(node) * (prototype ? 10 / NODE_SIZE : 0.5);
   const rectangular = prototype || shape === "square";
   const inside = ({ x, y }: Point) => {
     const dx = Math.abs(x - node.x);

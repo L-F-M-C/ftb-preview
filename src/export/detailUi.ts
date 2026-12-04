@@ -2,7 +2,7 @@ import type { Quest } from "../schema/quest";
 import type { LangPack } from "../schema/lang";
 import type { UiControl } from "./jsonUi";
 import { GENERATED_VANILLA_NAMES } from "../skin/vanilla-icons.generated";
-import { VANILLA_ICONS } from "../skin/vanilla-icons";
+import { resolveForeground, VANILLA_ICONS } from "../skin/vanilla-icons";
 
 export const DETAIL_SLOTS = 31;
 export const DETAIL_LIMIT = 6;
@@ -34,40 +34,53 @@ const enabled = "|enabled|";
 export function tooltipBounds(x: number, y: number, text: readonly string[], panelHeight = 224) {
   const widths = text.map(line => [...line].reduce((length, char) =>
     length + (/[^\u0000-\u00ff]/u.test(char) ? 9 : char === " " ? 3 : 6), 0));
-  const contentWidth = Math.max(82, Math.min(175, Math.max(0, ...widths)));
+  const contentWidth = Math.max(20, Math.min(165, Math.max(0, ...widths)));
   const rows = Math.max(1, ...widths.map(width => Math.ceil(width / contentWidth)));
   const width = contentWidth + 10;
   const titleHeight = Math.min(panelHeight - 28, rows * 11);
-  const height = 20 + titleHeight;
+  const height = 9 + titleHeight;
   const left = x + width <= 346 ? 0 : Math.max(4 - x, 20 - width);
   const top = y + 24 + height <= panelHeight - 4 ? 24 :
     y - height - 4 >= 4 ? -height - 4 : Math.max(4 - y, panelHeight - height - 4 - y);
   return { left, top, width, height, titleHeight };
 }
 
-function tooltipButton(actionSlot: number, x: number, y: number, title: string, info: Record<string, UiControl>[], language?: LangPack): UiControl {
+function tooltipButton(actionSlot: number, x: number, y: number, title: string, hint: string, language?: LangPack, progressSlot?: number): UiControl {
   const size = 20;
   const text = [language?.en_US[title], language?.zh_CN[title]].filter((value): value is string => value !== undefined);
-  const layout = tooltipBounds(x, y, [...text, "000/000  Click to submit"]);
-  const { left, top, width, height, titleHeight } = layout;
+  const hints = [language?.en_US[hint], language?.zh_CN[hint]].filter((value): value is string => !!value);
+  const layout = tooltipBounds(x, y, [...text, ...hints]);
+  const { left, top, width, height } = layout;
   const active = button("claim", actionSlot, x, y, size, enabled).controls![2].press;
   active.size = [size, size];
-  active.controls = [{ highlight: {
-    ...box(left, top, width, height),
-    type: "panel", layer: 18,
-    controls: [
-      { background: { ...image("chest_panel_shade"), texture: VANILLA_TOOLTIP } },
-      { name: { ...label(title, 5, 4, width - 10, titleHeight), allow_clipping: false } },
-      ...info.map(group => Object.fromEntries(Object.entries(group).map(([name, control]) => [name, {
-        ...control, offset: [control.offset?.[0] ?? 5, titleHeight + 5],
-        size: [Math.max(1, width - Number(control.offset?.[0] ?? 5) - 5), 12],
-      } as UiControl]))),
-    ],
-  } }];
+  const line: UiControl = { type: "label", text: title, localize: true, max_size: [165, 180], allow_clipping: false };
+  const progress: UiControl | undefined = progressSlot === undefined ? undefined : {
+    ...line, text: "#text", localize: false, collection_index: progressSlot,
+    bindings: [details, hover, view(hasTag("/")), view(
+      "(#hover_text - '§f' - '§o' - '§r' - '|done|' - '|pending|' - '|ready|' - '|enabled|')", "#text")],
+  };
+  const content = (hint?: string): Record<string, UiControl>[] => [
+    { background: { ...image("chest_panel_shade"), texture: VANILLA_TOOLTIP, size: ["100%sm + 8px", "100%sm + 8px"], layer: 0 } },
+    { body_text: {
+      ...box(4, 4, "100%c", "100%c"), type: "stack_panel", orientation: "vertical", layer: 1,
+      collection_name: collection,
+      controls: [
+        { name: line },
+        ...(progress ? [{ count: progress }] : []),
+        ...(hint ? [{ hint: { ...line, text: hint, color: [1, 0.75, 0.2] as [number, number, number] } }] : []),
+      ],
+    } },
+  ];
+  const highlight = {
+    ...box(left, top, 1, 1), type: "panel", layer: 18, allow_clipping: false,
+    $preview_width: width, $preview_height: height,
+  } satisfies UiControl;
+  active.controls = [{ highlight: { ...highlight, controls: content(hint) } }];
   // A separate hover target omits container button mappings until the action is available.
   const passive = { ...active };
   delete passive.button_mappings;
   delete passive.sound_name;
+  passive.controls = [{ highlight: { ...highlight, controls: content() } }];
   return {
     ...box(x, y, size, size), type: "collection_panel", collection_name: collection, layer: 6,
     controls: [
@@ -115,7 +128,6 @@ function button(text: string, slot: number, x: number, y: number, width: number,
   return marker ? gate(marker, slot, control) : control;
 }
 const states = ["locked", "active", "claimable", "complete"];
-const rewards = ["locked", "reward", "pending", "claimed"];
 
 export function questDetailUi(quest: Quest, id: string, d: number, language?: LangPack): UiControl {
   const prefix = `tzgq.detail.${id}`;
@@ -138,7 +150,6 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
             const x = iconX(91, i, quest.conditions.length);
             const y = 65;
             const slot = d + 5 + i;
-            const progress = "(#hover_text - '§f' - '§o' - '§r' - '|done|' - '|pending|' - '|ready|')";
             const texture = (name: string) => ({
               ...box(x, y, 20, 20), type: "image", texture: `textures/tzgq/${name}`,
             });
@@ -146,31 +157,21 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
               { [`condition_icon_${i}`]: texture("detail_check_incomplete") },
               { [`condition_ready_${i}`]: gate("|ready|", slot, { ...texture("detail_check_ready"), layer: 1 }) },
               { [`condition_done_${i}`]: gate("|done|", slot, { ...texture("start_badge_complete"), layer: 2 }) },
-              { [`condition_target_${i}`]: tooltipButton(d + 17 + i, x, y, `${prefix}.condition.${i}`, [
-                { count: {
-                  ...label("#text", 5, 18, 65), localize: false, collection_index: slot,
-                  bindings: [details, hover, view(progress, "#text")],
-                } },
-                { pending: gate("|pending|", slot, label("tzgq.ui.pending", 67, 18, 80)) },
-                { submit: gate("|ready|", slot, { ...label("tzgq.ui.detail_click_submit", 67, 18, 80), color: [1, 0.75, 0.2] }) },
-              ], language) },
+              { [`condition_target_${i}`]: tooltipButton(d + 17 + i, x, y, `${prefix}.condition.${i}`, "tzgq.ui.detail_click_submit", language, slot) },
             ];
           }),
           ...quest.rewards.slice(0, DETAIL_LIMIT).flatMap((reward, i) => {
             const x = iconX(259, i, quest.rewards.length);
             const y = 65;
             const slot = d + 11 + i;
-            const texture = reward.type === "item" ? VANILLA_ICONS[reward.itemId] : VANILLA_ICONS["minecraft:experience_bottle"];
+            const texture = reward.type === "item" ? (VANILLA_ICONS[reward.itemId] ? resolveForeground(reward.itemId, false).texture : undefined) : VANILLA_ICONS["minecraft:experience_bottle"];
             return [
               { [`reward_icon_${i}`]: { ...box(x, y, 20, 20), type: "image", texture: texture ?? "textures/tzgq/start_badge_claimable", layer: 3 } },
               ...["available", "claimed"].map(status => ({ [`reward_badge_${i}_${status}`]: gate(`|${status}|`, slot, {
                 ...box(x + 12, y - 2, 10, 10), type: "image", layer: 4,
                 texture: `textures/tzgq/start_badge_${status === "available" ? "claimable" : "complete"}`,
               }) })),
-              { [`reward_target_${i}`]: tooltipButton(d + 23 + i, x, y, `${prefix}.reward.${i}`, [
-                ...rewards.map(status => ({ [status]: gate(`|${status}|`, slot, label(`tzgq.ui.${status}`, 5, 18, 142)) })),
-                { claim: gate("|available|", slot, { ...label("tzgq.ui.detail_click_claim", 5, 18, 142), color: [1, 0.75, 0.2] }) },
-              ], language) },
+              { [`reward_target_${i}`]: tooltipButton(d + 23 + i, x, y, `${prefix}.reward.${i}`, "tzgq.ui.detail_click_claim", language) },
             ];
           }),
           { inspect: button("inspect", d + 1, 16, footerY, 80, "|enabled|") },

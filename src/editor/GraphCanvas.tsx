@@ -1,17 +1,19 @@
+import { uiText } from "../ui/siteLanguage";
+import { simulationMetrics, type Simulation } from "./guiLayout";
 import type { EdgeState } from "../export/contract";
 import { edgePolyline } from "./edgeGeometry";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { pageSafeArea } from "./safeArea";
 import { questShape } from "../schema/quest";
 import { NodeArtwork } from "./NodeArtwork";
-import { type Point, NODE_HALF, NODE_SIZE, screenToWorld, viewCamera, zoomAt } from "./geometry";
+import { type Point, frameSize, NODE_HALF, NODE_SIZE, screenToWorld, viewCamera, zoomAt } from "./geometry";
 import { shownIcon } from "../skin/itemArt";
 import { edgeVisual, nodeVisual } from "./preview";
 import { pointsInMarquee, snapToAxes } from "./editGeometry";
 import { edgeTexture, STROKE } from "../export/raster";
 import { useEditor, selectedIds, currentEdges } from "../store/editorStore";
 
-export function GraphCanvas() {
+export function GraphCanvas({ simulation }: { simulation: Simulation }) {
   const config = useEditor((state) => state.config);
   const campaignId = useEditor((state) => state.campaignId);
   const chapterId = useEditor((state) => state.chapterId);
@@ -90,18 +92,19 @@ export function GraphCanvas() {
       event.preventDefault();
       const rect = node.getBoundingClientRect();
       const next = Math.max(0.25, Math.min(12, Number((zoom * (event.deltaY < 0 ? 1.15 : 1 / 1.15)).toFixed(3))));
-      const framed = zoomAt(rect.width, rect.height, page.width, page.height, zoom, pan, event.clientX - rect.left, event.clientY - rect.top, next);
+      const framed = zoomAt(rect.width, rect.height, page.width, page.height, zoom, pan, event.clientX - rect.left, event.clientY - rect.top, next, simulationMetrics(rect, simulation.resolution, simulation.guiScale, page).pixelsPerUnit);
       setZoom(framed.zoom, framed.pan);
     };
     node.addEventListener("wheel", onWheel, { passive: false });
     return () => node.removeEventListener("wheel", onWheel);
-  }, [page, pan, setZoom, zoom]);
+  }, [page, pan, setZoom, zoom, simulation]);
 
   if (!page) return <div className="grid h-full place-items-center text-stone-400">这一页不存在</div>;
 
   const stageW = stage.w || page.width;
   const stageH = stage.h || page.height;
-  const camera = viewCamera(stageW, stageH, page.width, page.height, zoom, pan);
+  const baseScale = simulationMetrics({ width: stageW, height: stageH }, simulation.resolution, simulation.guiScale, page).pixelsPerUnit;
+  const camera = viewCamera(stageW, stageH, page.width, page.height, zoom, pan, baseScale);
 
   const pointOf = (event: { clientX: number; clientY: number }) => {
     const rect = viewport.current!.getBoundingClientRect();
@@ -152,7 +155,7 @@ export function GraphCanvas() {
             const live = useEditor.getState();
             const nextZoom = Math.max(0.25, Math.min(12, live.zoom * Math.hypot(nextA.x - nextB.x, nextA.y - nextB.y) / previousDistance));
             const framed = zoomAt(rect.width, rect.height, page.width, page.height, live.zoom, live.pan,
-              (a.x + b.x) / 2 - rect.left, (a.y + b.y) / 2 - rect.top, nextZoom);
+              (a.x + b.x) / 2 - rect.left, (a.y + b.y) / 2 - rect.top, nextZoom, baseScale);
             setZoom(framed.zoom, {
               x: framed.pan.x + (nextA.x + nextB.x - a.x - b.x) / 2,
               y: framed.pan.y + (nextA.y + nextB.y - a.y - b.y) / 2,
@@ -290,7 +293,7 @@ export function GraphCanvas() {
               <g
                 key={quest.id}
                 data-quest={quest.id}
-                transform={`translate(${placed.x - NODE_HALF} ${placed.y - NODE_HALF})`}
+                transform={`translate(${placed.x - frameSize(quest) / 2} ${placed.y - frameSize(quest) / 2}) scale(${frameSize(quest) / NODE_SIZE})`}
                 onPointerDown={(event) => {
                   if (space.current || event.button === 1) return;
                   event.stopPropagation();
@@ -314,7 +317,7 @@ export function GraphCanvas() {
                 }}
               >
                 <NodeArtwork skin={skinId} shape={questShape(quest)} state={state} icon={icon} selected={selected} />
-                {selected && <circle data-port="1" cx={NODE_HALF} cy={NODE_SIZE - 1} r="3" fill="#f4f4f5"><title>拖到另一个节点建立依赖</title></circle>}
+                {selected && <circle data-port="1" cx={NODE_HALF} cy={NODE_SIZE - 1} r="3" fill="#f4f4f5"><title>{uiText("拖到另一个节点建立依赖")}</title></circle>}
                 {selected && <g data-successor="true" className="quest-successor" onClick={() => {
                   const store = useEditor.getState();
                   if (!store.generateChain(1, "x", quest.id)) store.notifyPlacement();

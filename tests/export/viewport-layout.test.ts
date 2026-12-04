@@ -13,6 +13,9 @@ const children = (control: UiControl) => Object.assign({}, ...control.controls ?
 
 it("keeps the generated page and its raster endpoints at 1:1 on both GUI screens", async () => {
   const config = loadSampleConfig();
+  config.campaigns[0].chapters[0].pages[0].edges = [
+    { from: "ready", to: "supplies", route: "diagonal" }, { from: "ready", to: "hunter", route: "orthogonal" },
+  ];
   const { lang } = context();
   const skin = skinView("adrift");
   const { built, files } = await buildPackFiles({ config, lang, skin, identity: newIdentity(), template: loadTemplate(), loadFrame: loadPublicFrame });
@@ -42,7 +45,7 @@ it("keeps the generated page and its raster endpoints at 1:1 on both GUI screens
     expect(start).toEqual({ x: edge.x + 19, y: edge.y + 43, width: 34, height: 34 });
     expect(end).toEqual({ x: edge.x + 95, y: edge.y + 23, width: 34, height: 34 });
     const alpha = (x: number, y: number) => pixels[(y - edge.y) * 4 * (632 * 4 + 1) + (x - edge.x) * 16 + 4];
-    const points = edgePolyline(config.campaigns[0].quests, { from: "ready", to: "supplies" }, skin.id);
+    const points = edgePolyline(config.campaigns[0].quests, { from: "ready", to: "supplies", route: "diagonal" }, skin.id);
     expect(points).toEqual([{ x: 53, y: 60 }, { x: 92, y: 60 }, { x: 100, y: 52 }]);
     const endpoint = points.at(-1)!;
     expect(Math.hypot(endpoint.x + edge.x - end.x - 17, endpoint.y + edge.y - end.y - 17)).toBeCloseTo(17, 0);

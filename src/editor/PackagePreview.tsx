@@ -1,10 +1,11 @@
+import { uiText } from "../ui/siteLanguage";
 import { publicUrl } from "../publicUrl";
 import { expandChestTemplates } from "../export/chestTemplates";
 import { useComparison } from "./useComparison";
 import { canvasSize, GUI_SCALES, SCREEN_PRESETS } from "./canvasFit";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { controlRect } from "./uiLayout";
-import { computeGuiLayout, type GuiScale } from "./guiLayout";
+import { simulationMetrics, type GuiScale, type Simulation } from "./guiLayout";
 import { edgeVisual, nodeVisual } from "./preview";
 import { buildPackFiles } from "../export/mcaddon";
 import { fetchAsset, loadTemplate } from "../export/loadTemplate";
@@ -30,15 +31,18 @@ let previewTemplate: ReturnType<typeof loadTemplate> | undefined;
 const vanillaByTexture = new Map(Object.entries(VANILLA_ICONS).map(([id, texture]) => [texture, id]));
 const UI_FILE = "Quests_RP/ui/chest_screen.json";
 
-export function PackagePreview({ reference }: { reference: string | null }) {
+export function PackagePreview({ reference, simulation, setSimulation }: { reference: string | null; simulation: Simulation; setSimulation: (value: Simulation) => void }) {
   const state = useEditor();
   const viewport = useRef<HTMLDivElement>(null);
   const [space, setSpace] = useState({ width: 0, height: 0 });
   const [artifact, setArtifact] = useState<Artifact | null>(null);
   const [error, setError] = useState("");
-  const [resolution, setResolution] = useState({ width: 1920, height: 1080 });
-  const [preset, setPreset] = useState("1920x1080");
-  const [guiScale, setGuiScale] = useState<GuiScale>("auto");
+  const { resolution, guiScale } = simulation;
+  const defaultPreset = SCREEN_PRESETS.some(preset => preset.width === resolution.width && preset.height === resolution.height)
+    ? `${resolution.width}x${resolution.height}` : "custom";
+  const [preset, setPreset] = useState(defaultPreset);
+  const setResolution = (value: Simulation["resolution"]) => setSimulation({ ...simulation, resolution: value });
+  const setGuiScale = (value: GuiScale) => setSimulation({ ...simulation, guiScale: value });
   const [inspect, setInspect] = useState(false);
   const [bounds, setBounds] = useState(false);
   const [detail, setDetail] = useState<string | null>(null);
@@ -110,7 +114,7 @@ export function PackagePreview({ reference }: { reference: string | null }) {
   const activeDetail = detail && campaign?.quests.find((quest) => quest.id === detail && quest.pageId === state.pageId && quest.chapterId === state.chapterId);
   let screenStatus: ReactNode;
   let detailToggle: ReactNode;
-  let content: ReactNode = <p className="preview-message" role={error ? "alert" : "status"}>{error || "正在生成包内预览…"}</p>;
+  let content: ReactNode = <p className="preview-message" role={error ? "alert" : "status"}>{error || uiText("正在生成包内预览…")}</p>;
 
   if (artifact && page && campaign && chapter) {
     const control = artifact.controls[`tzgq_page_${page.layoutId}`];
@@ -169,7 +173,7 @@ export function PackagePreview({ reference }: { reference: string | null }) {
       });
     }
     detailToggle = <button type="button" aria-pressed={!!detailEntry} disabled={!firstQuest} onClick={() =>
-      setDetail(detailEntry ? null : page.details?.find(({ quest }) => quest.id === selectedQuest)?.quest.id ?? firstQuest ?? null)}>详情预览</button>;
+      setDetail(detailEntry ? null : page.details?.find(({ quest }) => quest.id === selectedQuest)?.quest.id ?? firstQuest ?? null)}>{uiText("详情预览")}</button>;
     const act = (slot: Slot) => {
       if (detailEntry) {
         if (slot.index + 1 === d) setDetail(null);
@@ -190,11 +194,9 @@ export function PackagePreview({ reference }: { reference: string | null }) {
       else if (action.kind === "back" || action.kind === "list") state.setDisplay("list");
     };
     if (isControl(control)) {
-      const required = { width: (page.width + 15) / .75 + 16, height: page.height + 73 };
-      const gui = computeGuiLayout(screen, scale, required);
+      const { gui, displayScale } = simulationMetrics(space, screen, scale, page);
       const canvas = canvasSize(gui.screen);
       const rect = controlRect({ x: 0, y: 0, ...gui.screen }, control);
-      const displayScale = Math.min(space.width / screen.width, space.height / screen.height, 1);
       screenStatus = <output>GUI ×{gui.scale} · {Number(gui.screen.width.toFixed(2))} × {Number(gui.screen.height.toFixed(2))} GUI 单位
         {(page.width > canvas.width || page.height > canvas.height) && <strong role="alert"> · 当前分辨率与 GUI 缩放下该页放不下（{gui.maxScale ? `最大 ×${gui.maxScale}` : "无可用倍率"}）</strong>}
       </output>;
@@ -222,10 +224,10 @@ export function PackagePreview({ reference }: { reference: string | null }) {
   }
   return <div className="package-preview">
     <div className="preview-boundaries simulation-controls">
-      <label><input type="checkbox" checked={bounds} onChange={(event) => setBounds(event.target.checked)} />显示控件边界</label>
+      <label><input type="checkbox" checked={bounds} onChange={(event) => setBounds(event.target.checked)} />{uiText("显示控件边界")}</label>
       {detailToggle}
-      <button type="button" aria-pressed={inspect} onClick={() => setInspect(!inspect)}>素材检视</button>
-      <label>屏幕模拟 <select value={preset} onChange={(event) => {
+      <button type="button" aria-pressed={inspect} onClick={() => setInspect(!inspect)}>{uiText("素材检视")}</button>
+      <label>{uiText("屏幕模拟")} <select value={preset} onChange={(event) => {
         const value = event.target.value;
         setPreset(value);
         if (value !== "custom") {
@@ -234,28 +236,28 @@ export function PackagePreview({ reference }: { reference: string | null }) {
         }
       }}>
         {SCREEN_PRESETS.map(({ width, height }) => <option key={width} value={`${width}x${height}`}>{width}×{height}</option>)}
-        <option value="custom">自定义</option>
+        <option value="custom">{uiText("自定义")}</option>
       </select></label>
       {preset === "custom" && (["width", "height"] as const).map((axis) => <input key={axis} type="number" min={1} max={16384}
-        aria-label={axis === "width" ? "屏幕宽度" : "屏幕高度"} value={resolution[axis]} onChange={(event) => {
+        aria-label={axis === "width" ? uiText("屏幕宽度") : uiText("屏幕高度")} value={resolution[axis]} onChange={(event) => {
           const value = event.target.valueAsNumber;
           if (Number.isFinite(value)) setResolution({ ...resolution, [axis]: Math.min(16384, Math.max(1, Math.round(value))) });
         }} />)}
-      <label>GUI 缩放 <select value={guiScale} onChange={(event) => {
+      <label>{uiText("GUI 缩放")} <select value={guiScale} onChange={(event) => {
         setGuiScale(event.target.value === "auto" ? "auto" : Number(event.target.value) as GuiScale);
       }}>
-        <option value="auto">自动</option>{GUI_SCALES.map((value) => <option key={value}>{value}</option>)}
+        <option value="auto">{uiText("自动")}</option>{GUI_SCALES.map((value) => <option key={value}>{value}</option>)}
       </select></label>
       {overlay && <label><input type="checkbox" checked={overlay.enabled}
-        onChange={event => comparison.update({ enabled: event.target.checked })} />叠图对比</label>}
+        onChange={event => comparison.update({ enabled: event.target.checked })} />{uiText("叠图对比")}</label>}
       {overlay?.enabled && <>
-        <label>游戏截图<input type="file" accept="image/png,image/jpeg,image/webp"
+        <label>{uiText("游戏截图")}<input type="file" accept="image/png,image/jpeg,image/webp"
           onChange={event => {
             const file = event.target.files?.[0];
             if (file) comparison.update({ screenshot: file });
           }} /></label>
-        {overlay.screenshot && <button type="button" onClick={() => comparison.update({ screenshot: undefined })}>清除截图</button>}
-        {(["width", "height"] as const).map(axis => <label key={axis}>{axis === "width" ? "截图宽度" : "截图高度"}
+        {overlay.screenshot && <button type="button" onClick={() => comparison.update({ screenshot: undefined })}>{uiText("清除截图")}</button>}
+        {(["width", "height"] as const).map(axis => <label key={axis}>{axis === "width" ? uiText("截图宽度") : uiText("截图高度")}
           <input type="number" min={1} max={16384} key={overlay.projectId} defaultValue={overlay[axis]}
             onBlur={event => {
               const value = event.target.valueAsNumber;
@@ -263,13 +265,13 @@ export function PackagePreview({ reference }: { reference: string | null }) {
               else event.target.value = String(overlay[axis]);
             }} />
         </label>)}
-        <label>截图 GUI 缩放 <select value={overlay.scale} onChange={event => comparison.update({
+        <label>{uiText("截图 GUI 缩放")} <select value={overlay.scale} onChange={event => comparison.update({
           scale: Number(event.target.value) as typeof overlay.scale,
         })}>{GUI_SCALES.map(value => <option key={value}>{value}</option>)}</select></label>
-        <label>叠图透明度 <input type="range" min={0} max={1} step={.05} value={overlay.opacity}
+        <label>{uiText("叠图透明度")} <input type="range" min={0} max={1} step={.05} value={overlay.opacity}
           onChange={event => comparison.update({ opacity: event.target.valueAsNumber })} /></label>
         <label><input type="checkbox" checked={overlay.difference}
-          onChange={event => comparison.update({ difference: event.target.checked })} />差异高亮</label>
+          onChange={event => comparison.update({ difference: event.target.checked })} />{uiText("差异高亮")}</label>
       </>}
       {comparison.error && <span role="alert">{comparison.error}</span>}
       {screenStatus}
@@ -278,10 +280,10 @@ export function PackagePreview({ reference }: { reference: string | null }) {
     {inspect && <div className="texture-inspector">
       {artifact ? [...artifact.textures.entries()].map(([name, texture]) => <section key={name}>
         <h3>{name}</h3>
-        <div><img src={texture.url} alt="原图" loading="lazy" /><span>{texture.pixels.join("×")}</span>
+        <div><img src={texture.url} alt={uiText("原图")} loading="lazy" /><span>{texture.pixels.join("×")}</span>
           {texture.metadata && <UiTexture texture={texture} width={120} height={64} />}</div>
         {texture.metadata && <code>{JSON.stringify(texture.metadata)}</code>}
-      </section>) : <p>{error || "正在读取包内素材…"}</p>}
+      </section>) : <p>{error || uiText("正在读取包内素材…")}</p>}
     </div>}
   </div>;
 }
@@ -333,9 +335,25 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   if (control.type === "button" && (slot || control.hover_control === "highlight")) {
     const highlight = control.controls?.[0].highlight;
     const hover = highlight?.texture && scene.artifact.textures.get(highlight.texture);
-    const hoverPanel = highlight?.type === "panel" ? drawControl("reward-tooltip", highlight, rect, scene, slot) : null;
+    const textRows = highlight?.controls?.find(group => group.body_text)?.body_text.controls;
+    const rows = textRows?.flatMap(group => Object.entries(group)) ?? [];
+    const tooltipKey = rows.find(([key]) => key === "name")?.[1].text;
+    const width = Math.min(173, Math.max(24, ...rows.map(([, row]) => [...scene.text(row.text ?? "")]
+      .reduce((sum, char) => sum + (/[^\u0000-\u00ff]/u.test(char) ? 9 : char === " " ? 3 : 5), 0) + 8)));
+    let height = 4;
+    const previewLines = rows.map(([key, row]) => {
+      const rowHeight = 11 * Math.max(1, Math.ceil(scene.text(row.text ?? "").length * 8 / (width - 8)));
+      const result = { [key]: { ...row, offset: [4, height], size: [width - 8, rowHeight] } as UiControl };
+      height += rowHeight;
+      return result;
+    });
+    height += 4;
+    const hoverPanel = highlight?.type === "panel" && rows.length ? drawControl("reward-tooltip", {
+      ...highlight, size: [width, height], controls: [
+        { background: { type: "image", texture: VANILLA_TOOLTIP, size: ["100%", "100%"] } }, ...previewLines,
+      ],
+    }, rect, scene, slot) : null;
     const buttonStyle = { ...style, "--ui-hover-opacity": highlight?.alpha ?? 1 } as CSSProperties;
-    const tooltipKey = highlight?.controls?.find(group => group.name)?.name.text;
     return <button key={name} type="button" className={`${className} json-ui-button`} data-ui-control={name}
       style={buttonStyle} disabled={action?.kind === "claim_all" || scene.detailOpen && !!action} aria-label={caption || tooltipKey ? scene.text((caption ?? tooltipKey)!) : slot?.label} onClick={slot && control.button_mappings ? () => scene.act(slot) : undefined}>
       {(hover || hoverPanel) && <span className="json-ui-button-hover">

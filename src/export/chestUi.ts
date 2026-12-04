@@ -143,9 +143,10 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, uploaded
       ...image(`${prefix}_${LOCKED}`, [0, 0], size, 2), collection_index: slot,
       bindings: [hover, bind(normalized, "#texture")],
     } });
-    controls.push({ icon: image(resolveForeground(icon, uploadedIcons.has(icon)).texture, [7, 7], [20, 20], 3) });
+    const ratio = Number(size[0]) / 34;
+    controls.push({ icon: image(resolveForeground(icon, uploadedIcons.has(icon)).texture, [7 * ratio, 7 * ratio], [20 * ratio, 20 * ratio], 3) });
     for (const Badge of [CLAIMABLE, COMPLETE]) controls.push({ [Badge]: {
-      ...image(`textures/tzgq/start_badge_${Badge}`, [24, 0], [10, 10], 4),
+      ...image(`textures/tzgq/start_badge_${Badge}`, [24 * ratio, 0], [10 * ratio, 10 * ratio], 4),
       collection_index: slot, bindings: [hover, bind(`(${normalized} = '${prefix}_${Badge}')`, "#visible")],
     } });
   } else if (kind === "close") {

@@ -56,6 +56,7 @@ const quest = z
     descriptionKey: langKey,
     icon: z.string(),
     shape: z.enum(shapes).optional(),
+    frameSize: z.number().int().min(16).max(96).optional(),
     deps: z.array(configId),
     depMode: z.enum(["all", "any"]).optional(),
     conditions: z.array(condition),
