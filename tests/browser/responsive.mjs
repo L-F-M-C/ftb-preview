@@ -154,7 +154,7 @@ try {
     const readyFrame = await desktop.locator('[data-quest="ready"] .node-frame').getAttribute("href");
     assert.match(readyFrame, /background_uncomplete_circle\.png$/);
     const readyArtwork = desktop.locator('[data-quest="ready"] .node-frame');
-    await readyArtwork.click();
+    await desktop.locator('[data-quest="ready"] svg').click();
     await desktop.locator(".inspector-quest summary", { hasText: "外观" }).click();
     const sizeField = desktop.getByRole("spinbutton", { name: "底框大小" });
     await sizeField.fill("40");
@@ -167,7 +167,7 @@ try {
       "textures/tzgq/start_frame_normal_active");
     assert(Math.abs((await readyButton.boundingBox()).width - editingWidth) <= 2);
     await desktop.getByRole("button", { name: "编辑", exact: true }).click();
-    await readyArtwork.click();
+    await desktop.locator('[data-quest="ready"] svg').click();
     const appearance = desktop.locator(".inspector-quest details", { has: desktop.getByText("外观", { exact: true }) });
     if ((await appearance.getAttribute("open")) === null) await appearance.locator("summary").click();
     await sizeField.fill("34");
