@@ -2,14 +2,15 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import JSZip from "jszip";
 import { chromium } from "playwright-core";
-import { preview } from "vite";
+import { preview, resolveConfig } from "vite";
 
-const server = await preview({ base: "/FTB-Bedrock-Inspired/", preview: { host: "127.0.0.1", port: 0 } });
+const { base } = await resolveConfig({}, "build");
+const server = await preview({ base, preview: { host: "127.0.0.1", port: 0 } });
 try {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium" });
   try {
     const { port } = server.httpServer.address();
-    const url = `http://127.0.0.1:${port}/FTB-Bedrock-Inspired/`;
+    const url = `http://127.0.0.1:${port}${base}`;
     const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     mobile.setDefaultTimeout(8000);
     mobile.on("pageerror", (error) => console.error(error));
