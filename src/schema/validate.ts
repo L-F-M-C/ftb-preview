@@ -59,9 +59,10 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
   }
 
   const book = projectBook(config.campaigns);
-  const overflows = canvasOverflows(book, book.chapterCount);
+  // A manually forced zoom can crop a valid project; report that in the simulator.
+  const overflows = canvasOverflows(book, book.chapterCount).filter(({ scale }) => scale === 1);
   if (overflows.length) push({ severity: "warning", code: "layout.canvasfit",
-    message: `任务书画布（${book.width}×${book.height}）超出可用空间：` +
+    message: `任务书画布（${book.width}×${book.height}）在最低 GUI 倍率下仍超出可用空间：` +
       overflows.map(({ width, height, scale, canvas }) =>
         `${width}×${height} / GUI ${scale}（${Math.floor(canvas.width)}×${Math.floor(canvas.height)}）`).join("、"),
   });

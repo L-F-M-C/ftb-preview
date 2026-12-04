@@ -1,3 +1,4 @@
+import { validate } from "../../src/schema/validate";
 import { edgePolyline } from "../../src/editor/edgeGeometry";
 import { skinView } from "../../src/skin/vanilla-icons";
 import { unzlibSync } from "fflate";
@@ -38,13 +39,13 @@ it("keeps the generated page and its raster endpoints at 1:1 on both GUI screens
     const frame = controlRect({ x: 0, y: 0, width, height }, shell);
     expect(frame).toEqual({ x: 8, y: 8, width: width - 16, height: height - 16 });
     const bookFrame = controlRect(frame, book);
-    expect(bookFrame).toEqual({ x: (width - 623) / 2, y: (height - 252) / 2, width: 623, height: 252 });
+    expect(bookFrame).toEqual({ x: (width - 623) / 2, y: (height - 332) / 2, width: 623, height: 332 });
     expect(controlRect(bookFrame, children(book).sidebar)).toEqual({ ...bookFrame, width: 104 });
     const canvas = controlRect(bookFrame, graph);
-    expect(canvas).toEqual({ x: bookFrame.x + 103, y: bookFrame.y + 23, width: 512, height: 200 });
+    expect(canvas).toEqual({ x: bookFrame.x + 103, y: bookFrame.y + 23, width: 512, height: 280 });
     const pageFrame = controlRect(canvas, page);
     const edge = controlRect(pageFrame, contents.edge_0);
-    expect(edge).toEqual({ x: canvas.x + 177, y: canvas.y + 40, width: 158, height: 120 });
+    expect(edge).toEqual({ x: canvas.x + 177, y: canvas.y + 80, width: 158, height: 120 });
     const start = controlRect(pageFrame, contents.action_2);
     const end = controlRect(pageFrame, contents.action_3);
     expect(start).toEqual({ x: edge.x + 19, y: edge.y + 43, width: 34, height: 34 });
@@ -64,4 +65,15 @@ it("reports only overflowing presets and parses pixel, percentage and intrinsic 
   expect(canvasOverflows({ width: 512, height: 200 })).not.toContainEqual(expect.objectContaining({ width: 2400, height: 1080, scale: 3 }));
   expect(controlRect({ x: 0, y: 0, width: 80, height: 40 }, { size: ["fill", "default"], offset: ["0px", "100%-10px"], anchor_from: "top_left", anchor_to: "top_left" }, { width: 7, height: 9 }))
     .toEqual({ x: 0, y: 30, width: 80, height: 9 });
+});
+
+it("warns only when a preset cannot fit even at its minimum scale", () => {
+  const config = loadSampleConfig();
+  const fitWarnings = () => validate(config, context()).filter(issue => issue.code === "layout.canvasfit");
+  expect(fitWarnings()).toHaveLength(0);
+  config.campaigns[0].chapters[0].pages[0].height = 800;
+  expect(fitWarnings()).toEqual([expect.objectContaining({
+    severity: "warning",
+    message: expect.stringContaining("1280×720 / GUI 1"),
+  })]);
 });

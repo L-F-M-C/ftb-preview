@@ -251,7 +251,7 @@ try {
       assert.deepEqual(await shell.locator("[data-ui-control=canvas_shade]").boundingBox(), await canvas.boundingBox());
       const page = shell.locator("[data-ui-control=page_layer]");
       assert.deepEqual(await page.evaluate(element => [element.offsetWidth, element.offsetHeight]), [pageWidth, pageHeight]);
-      assert.deepEqual(await canvas.evaluate(element => [element.offsetWidth, element.offsetHeight]), [512, 200]);
+      assert.deepEqual(await canvas.evaluate(element => [element.offsetWidth, element.offsetHeight]), [512, 280]);
       assert.deepEqual(await canvas.evaluate(element => {
         const footer = element.parentElement.querySelector("[data-ui-control=footer]");
         return [footer.offsetLeft - element.offsetLeft, footer.offsetTop - element.offsetTop - element.offsetHeight];
@@ -367,9 +367,8 @@ try {
     assert.equal(await desktop.locator("[data-quest]").count(), 10);
     const status = desktop.locator(".save-status");
     await status.filter({ hasText: "已保存到本浏览器" }).waitFor();
-    await desktop.getByRole("button", { name: /^\d+ 条警告$/ }).click();
-    await desktop.locator(".issues-list button").first().waitFor();
-    assert(await desktop.locator(".issues-list button").first().evaluate(button => button === document.activeElement));
+    await desktop.getByRole("button", { name: "无问题", exact: true }).click();
+    await desktop.getByText("没有问题。").waitFor();
 
     await desktop.getByRole("button", { name: "语言", exact: true }).click();
     await desktop.getByLabel("编辑语言").selectOption("en_US");

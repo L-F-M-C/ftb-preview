@@ -15,9 +15,11 @@ export function projectBook(campaigns: readonly {
 }[]) {
   const chapters = campaigns.flatMap(campaign => campaign.chapters);
   const pages = chapters.flatMap(chapter => chapter.pages);
+  const width = Math.max(1, ...pages.map(page => page.width));
+  const minimumHeight = Math.min(280, Math.floor(width * 0.55));
   return {
-    width: Math.max(1, ...pages.map(page => page.width)),
-    height: Math.max(1, ...pages.map(page => page.height)),
+    width,
+    height: Math.max(1, minimumHeight, ...pages.map(page => page.height)),
     chapterCount: Math.max(0, ...campaigns.map(campaign => campaign.chapters.length)),
   };
 }
