@@ -6,6 +6,7 @@ import { key, read, recordFor, scopeFor, stateFor, write } from "../progress/sto
 import { inspect, submit } from "../conditions/index.js";
 import { claim } from "../rewards/index.js";
 import { detailAction, detailPageTag, detailSlots, resetDetail } from "./chestDetail.js";
+import { protectChestTitle } from "./chestTitleGuard.js";
 import { chestSlots } from "./chestSlots.js";
 import { dependencyState } from "./graph.js";
 import { open } from "./index.js";
@@ -322,6 +323,7 @@ export function trackQuestBooks() {
         let view = views.get(id);
         const position = bookTarget(player);
         if (view?.entity.isValid && view.entity.dimension.id === player.dimension.id) {
+          protectChestTitle(view.entity, view.campaign && view.container ? chestTitle : "§r");
           const current = view.entity.location;
           const distance = Math.hypot(current.x - position.x, current.y - position.y, current.z - position.z);
           const threshold = tracksContainers ? (view.open ? 2.5 : 0.05) : 0.6;
@@ -343,11 +345,11 @@ export function trackQuestBooks() {
         forget(id);
         if (!player.dimension.isChunkLoaded(position)) continue;
         const entity = player.dimension.spawnEntity(VIEW, position);
-        entity.nameTag = "§r";
+        protectChestTitle(entity, "§r");
         view = { ...selectPage(player), entity, player, container: inventory(entity), slots: [], open: false };
         views.set(id, view);
         if (view.campaign && view.container) {
-          entity.nameTag = chestTitle;
+          protectChestTitle(entity, chestTitle);
           populate(view);
         }
       } catch (error) {

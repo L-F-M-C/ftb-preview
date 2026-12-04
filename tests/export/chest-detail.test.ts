@@ -99,3 +99,30 @@ it("marks a chapter with unclaimed rewards on another page without allocating a 
   ]);
   expect(chestSlots(layout, quests, () => "complete", () => "active")[1].text).toBeUndefined();
 });
+
+it("restores the chest title after a queued realm assignment without rewriting it every tick", async () => {
+  const source = await readFile(new URL("../../public/template/Quests_BP/scripts/ui/chestTitleGuard.js", import.meta.url), "utf8");
+  const { protectChestTitle } = await import(
+    /* @vite-ignore */ `data:text/javascript;base64,${Buffer.from(source).toString("base64")}`
+  );
+  const tags = new Set<string>();
+  let nameTag = "§a[天枢初期] 任务书";
+  let writes = 0;
+  const entity = {
+    hasTag: (tag: string) => tags.has(tag),
+    addTag: (tag: string) => tags.add(tag),
+    removeTag: (tag: string) => tags.delete(tag),
+    get nameTag() { return nameTag; },
+    set nameTag(value: string) { nameTag = value; writes++; },
+  };
+  const title = "§r§0§f§d§r";
+  protectChestTitle(entity, title);
+  expect(tags).toEqual(new Set(["ms_realm_skip"]));
+  tags.add("ms_realm_set");
+  nameTag = "§a[天枢初期] 任务书";
+  protectChestTitle(entity, title);
+  expect(tags).toEqual(new Set(["ms_realm_skip"]));
+  expect(entity.nameTag).toBe(title);
+  protectChestTitle(entity, title);
+  expect(writes).toBe(2);
+});
