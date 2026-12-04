@@ -1,3 +1,4 @@
+import { projectBook, pageInset } from "../editor/canvasFit";
 import { firstSafeCenter, inPageSafeArea } from "../editor/safeArea";
 import { create } from "zustand";
 import { boxesOverlap } from "../editor/geometry";
@@ -140,7 +141,15 @@ function firstLocation(config: QuestConfig) {
 
 export const useEditor = create<EditorState>((set, get) => {
   const commit = (config: QuestConfig, lang: LangPack, extra: Partial<EditorState> = {}) => {
-    const history = pushHistory(get().history, get().historyIndex, config, lang);
+    const previous = get();
+    const history = pushHistory(previous.history, previous.historyIndex, config, lang);
+    if (history.history === previous.history) {
+      if (Object.keys(extra).length) {
+        set(extra);
+        void persistSession(get());
+      }
+      return;
+    }
     set({ config, lang, ...history, placementMessage: "", ...extra });
     void persistSession(get());
     scheduleProject();
@@ -467,11 +476,12 @@ export const useEditor = create<EditorState>((set, get) => {
       const target = quests.find(quest => quest.id === id);
       if (!target) return false;
       const moved = { ...target, x: nx, y: ny };
-      if (!inPageSafeArea(moved, page) || quests.some(quest => quest.id !== id && boxesOverlap(quest, moved))) {
+      const fit = placementInBook(get(), page, moved);
+      if (!fit || quests.some(quest => quest.id !== id && boxesOverlap(quest, moved))) {
         get().notifyPlacement();
         return false;
       }
-      commit(mapQuests(config, campaignId, (quest) => quest.id === id ? { ...quest, x: nx, y: ny } : quest), get().lang);
+      commit(mapQuests(fit.config, campaignId, (quest) => quest.id === id ? { ...quest, x: fit.x, y: fit.y } : quest), get().lang);
       return true;
     },
     nudge(dx, dy) {
@@ -495,9 +505,15 @@ export const useEditor = create<EditorState>((set, get) => {
         titleKey, descriptionKey, icon: "book", shape: "circle", deps: [], depMode: "all",
         conditions: [{ id: "confirm", type: "checkmark" }], rewards: [],
       };
+      const fit = placementInBook(state, page, quest);
+      if (!fit || pageQuests(state).some(existing => boxesOverlap(existing, quest))) {
+        state.notifyPlacement();
+        return;
+      }
       const config = {
-        ...state.config,
-        campaigns: state.config.campaigns.map((campaign) => campaign.id === state.campaignId ? { ...campaign, quests: [...campaign.quests, quest] } : campaign),
+        ...fit.config,
+        campaigns: fit.config.campaigns.map((campaign) => campaign.id === state.campaignId ?
+          { ...campaign, quests: [...campaign.quests, { ...quest, x: fit.x, y: fit.y }] } : campaign),
       };
       const lang = {
         en_US: { ...state.lang.en_US, [titleKey]: id, [descriptionKey]: "Complete the task conditions." },
@@ -887,6 +903,24 @@ function currentChapter(config: QuestConfig, campaignId: string, chapterId: stri
 
 function currentPage(config: QuestConfig, campaignId: string, chapterId: string, pageId: string) {
   return currentChapter(config, campaignId, chapterId)?.pages.find((page) => page.id === pageId);
+}
+
+// Expand only when a placement uses space beyond the original centered page.
+function placementInBook(state: EditorState, page: { width: number; height: number }, node: { x: number; y: number; frameSize?: number }) {
+  const { config, campaignId, chapterId, pageId } = state;
+  if (inPageSafeArea(node, page)) return { config, x: node.x, y: node.y };
+  const book = projectBook(config.campaigns);
+  const offset = pageInset(book, page);
+  const x = node.x + offset.x, y = node.y + offset.y;
+  if (!inPageSafeArea({ ...node, x, y }, book)) return;
+  const expanded = mapPages(config, campaignId, chapterId, current => current.id === pageId ? {
+    ...current, width: book.width, height: book.height,
+    edges: current.edges?.map(edge => edge.waypoints ? {
+      ...edge, waypoints: edge.waypoints.map(point => ({ x: point.x + offset.x, y: point.y + offset.y })),
+    } : edge),
+  } : current);
+  return { x, y, config: mapQuests(expanded, campaignId, quest => quest.chapterId === chapterId && quest.pageId === pageId ?
+    { ...quest, x: quest.x + offset.x, y: quest.y + offset.y } : quest) };
 }
 
 function mapQuests(config: QuestConfig, campaignId: string, map: (quest: Quest) => Quest): QuestConfig {

@@ -41,3 +41,7 @@ export function canvasOverflows(page: { width: number; height: number }, chapter
     return fit.width > width / scale || fit.height > height / scale ? [{ width, height, scale, canvas }] : [];
   }));
 }
+
+export function pageInset(canvas: { width: number; height: number }, page: { width: number; height: number }) {
+  return { x: Math.floor((canvas.width - page.width) / 2), y: Math.floor((canvas.height - page.height) / 2) };
+}

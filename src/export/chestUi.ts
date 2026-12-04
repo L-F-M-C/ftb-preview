@@ -1,4 +1,4 @@
-import { BOOK_EXTRA_HEIGHT, BOOK_SIDEBAR_WIDTH, bookSize, projectBook } from "../editor/canvasFit";
+import { BOOK_EXTRA_HEIGHT, BOOK_SIDEBAR_WIDTH, bookSize, pageInset, projectBook } from "../editor/canvasFit";
 import { factorChestDetails } from "./chestTemplates";
 import type { LangPack } from "../schema/lang";
 import { CANVAS_X, CANVAS_Y } from "../editor/geometry";
@@ -82,6 +82,7 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
   const close = page.placed.find(({ kind }) => kind === "close")!;
   const buttonWidth = 100 / footer.length;
   const frame = bookSize(book, book.chapterCount);
+  const inset = pageInset(book, page);
   const sidebarWidth = BOOK_SIDEBAR_WIDTH;
   const canvasX = sidebarWidth + 7;
   return {
@@ -107,8 +108,7 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
         controls: [
           { canvas_shade: { ...image("textures/tzgq/chest_panel_shade", [0, 0], ["100%", "100%"]), alpha: 0.8, keep_ratio: false } },
           { page_layer: {
-            ...box([0, 0], [page.width, page.height], 1),
-            anchor_from: "center", anchor_to: "center",
+            ...box([inset.x, inset.y], [page.width, page.height], 1),
             type: "collection_panel", collection_name: COLLECTION, clips_children: true,
             controls: [
               ...page.edges.map((edge, index) => ({ [`edge_${index}`]: {

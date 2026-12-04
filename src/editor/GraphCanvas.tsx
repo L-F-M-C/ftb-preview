@@ -1,3 +1,4 @@
+import { pageInset, projectBook } from "./canvasFit";
 import { uiText } from "../ui/siteLanguage";
 import type { EdgeState } from "../export/contract";
 import { edgePolyline } from "./edgeGeometry";
@@ -84,9 +85,11 @@ export function GraphCanvas() {
 
   if (!page) return <div className="grid h-full place-items-center text-stone-400">这一页不存在</div>;
 
+  const book = projectBook(config.campaigns);
+  const inset = pageInset(book, page);
   const pointOf = (event: { clientX: number; clientY: number }) => {
     const rect = viewport.current!.getBoundingClientRect();
-    return { x: (event.clientX - rect.left) * page.width / rect.width, y: (event.clientY - rect.top) * page.height / rect.height };
+    return { x: (event.clientX - rect.left) * book.width / rect.width - inset.x, y: (event.clientY - rect.top) * book.height / rect.height - inset.y };
   };
 
   return (
@@ -210,7 +213,7 @@ export function GraphCanvas() {
         addQuest(point.x, point.y);
       }}
     >
-      <svg width="100%" height="100%" viewBox={`0 0 ${page.width} ${page.height}`} className="quest-map-svg">
+      <svg width="100%" height="100%" viewBox={`${-inset.x} ${-inset.y} ${book.width} ${book.height}`} className="quest-map-svg">
         <g>
           <rect className="quest-page-boundary" width={page.width} height={page.height} vectorEffect="non-scaling-stroke" />
           {edges.map((edge, index) => {

@@ -480,12 +480,12 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
       color: control.color && `rgb(${control.color.map((channel) => channel * 255).join(" ")})`,
       textAlign: control.text_alignment === "center" ? "center" : undefined,
       overflow: control.clips_children ? "hidden" : undefined,
-      pointerEvents: name === "page_layer" && scene.editor ? "auto" : undefined,
       backgroundColor: scene.editor && textureKey === "textures/tzgq/chest_panel_shade" ? "black" : undefined }}>
     {texture ? <UiTexture texture={texture} width={rect.width} height={rect.height} tiled={control.tiled} /> :
       fallback && <img src={fallback} width={rect.width} height={rect.height} alt="" />}
     {control.type === "label" && <span title={label} style={(name === "description" || name === "name") ? { whiteSpace: "normal", overflowWrap: "anywhere" } : undefined}>{label}</span>}
-    {name === "page_layer" && scene.editor ? scene.editor : drawChildren(control, rect, scene, slot)}
+    {name === "page_layer" && scene.editor ? null : drawChildren(control, rect, scene, slot)}
+    {name === "graph" && scene.editor && <div style={{ position: "absolute", inset: 0, zIndex: 2, pointerEvents: "auto" }}>{scene.editor}</div>}
 
   </div>;
 }

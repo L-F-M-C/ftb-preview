@@ -623,7 +623,7 @@ function QuestForm({ quest, quests, campaignId, advanced, onChange }: { quest: Q
         <input type="number" min={16} max={96} step={1} key={quest.frameSize ?? 34} defaultValue={quest.frameSize ?? 34}
           onBlur={event => {
             const size = event.currentTarget.valueAsNumber;
-            if (event.currentTarget.validity.valid && Number.isInteger(size)) onChange({ frameSize: size });
+            if (event.currentTarget.validity.valid && Number.isInteger(size) && size !== (quest.frameSize ?? 34)) onChange({ frameSize: size });
             else event.currentTarget.value = String(quest.frameSize ?? 34);
           }} />
         <small className="field-hint">{uiText("以 GUI 单位调整节点的显示尺寸。")}</small>

@@ -141,7 +141,7 @@ try {
     const assertPageRatio = (w, h) => desktop.waitForFunction(({ w, h }) => {
       const layer = document.querySelector("[data-ui-control=page_layer]");
       if (layer?.offsetWidth !== w || layer?.offsetHeight !== h) return false;
-      const page = layer.querySelector(".quest-page-boundary").getBoundingClientRect();
+      const page = layer.parentElement.querySelector(".quest-page-boundary").getBoundingClientRect();
       const bounds = layer.getBoundingClientRect();
       return Math.abs(page.height - page.width * h / w) <= 1 &&
         Math.abs(bounds.width - page.width) <= 1 && Math.abs(bounds.height - page.height) <= 1;
@@ -220,6 +220,13 @@ try {
     await desktop.getByRole("button", { name: "玩家视角" }).click();
     assert.equal(await textureUrl(), cachedTexture);
 
+    await desktop.getByRole("button", { name: "编辑", exact: true }).click();
+    await firstDemo.locator("svg").click();
+    const appearanceSection = desktop.locator(".inspector-quest details", { has: desktop.getByText("外观", { exact: true }) });
+    if ((await appearanceSection.getAttribute("open")) === null) await appearanceSection.locator("summary").click();
+    await appearanceSection.locator('input[list="icon-options"]').focus();
+    await desktop.getByRole("button", { name: "玩家视角" }).click();
+    assert.equal(await textureUrl(), cachedTexture);
     await desktop.getByRole("button", { name: "编辑", exact: true }).click();
     await desktop.getByRole("button", { name: "layout_demo", exact: true }).click();
     if (!(await heightField.isVisible())) await desktop.locator(".prop summary", { hasText: "技术" }).click();
@@ -410,6 +417,19 @@ try {
     await desktop.mouse.move(areaEnd.x, areaEnd.y, { steps: 5 });
     await desktop.mouse.up();
     await desktop.getByText("已选中 2 个节点").waitFor();
+    await desktop.getByText("文件", { exact: true }).click();
+    await desktop.getByRole("button", { name: "从示例模板开始" }).click();
+    const sample = desktop.getByRole("dialog", { name: "新建项目" });
+    await sample.getByRole("button", { name: "新建", exact: true }).click();
+    const readyNode = graph.locator('[data-quest="ready"]');
+    await readyNode.waitFor();
+    const original = await readyNode.boundingBox();
+    const full = await graph.boundingBox();
+    await desktop.mouse.dblclick(full.x + full.width * .12, full.y + full.height * .24);
+    assert.equal(await graph.locator("[data-quest]").count(), 4);
+    const after = await readyNode.boundingBox();
+    assert(Math.abs(original.x - after.x) < 1 && Math.abs(original.y - after.y) < 1);
+    assert.equal(await desktop.locator("[data-ui-control=page_layer]").evaluate(layer => layer.offsetWidth), 512);
     console.log("Responsive canvas, package preview, chapter navigation, shortcuts and download checks passed.");
   } finally {
     await browser.close();
