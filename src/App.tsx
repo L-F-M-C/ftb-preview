@@ -1,3 +1,4 @@
+import { pageEdges } from "./schema/edges";
 import { firstSafeCenter } from "./editor/safeArea";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Modal } from "./ui/Modal";
@@ -437,11 +438,23 @@ function Inspector() {
     <button className="ghost" onClick={() => { if (!state.pasteNodes()) state.notifyPlacement(); }}>粘贴节点</button>
 
   </div>;
-  if (selection?.kind === "edge") return <div>
+  if (selection?.kind === "edge") {
+    const edge = pageEdges(state.config, state.campaignId, state.chapterId, state.pageId)[selection.index];
+    return <div>
     <p className="pack-label">连线</p>
-    <p>双击连线添加拐点，拖动白点调整折线。</p>
+    <label className="field">路径类型
+      <select value={edge?.route ?? (edge?.waypoints?.length ? "manual" : "diagonal")} onChange={event => {
+        const route = event.target.value;
+        if (route === "diagonal" || route === "angled" || route === "orthogonal" || route === "manual") state.setEdgeRoute(selection.index, route);
+      }}>
+        <option value="diagonal">45° 斜线</option><option value="angled">多角度斜线</option>
+        <option value="orthogonal">直角折线</option><option value="manual">手动路径</option>
+      </select>
+    </label>
+    <p>双击连线添加拐点并切换为手动路径，拖动白点调整。</p>
     <button className="ghost" onClick={state.deleteSelection}>删除连线</button>
   </div>;
+  }
   if (selection?.kind === "chapter") return <>
     <p className="pack-label">章节</p>
     <Field label="章节名称" value={text(chapter.titleKey)} onCommit={(value) => state.setLang(state.locale, chapter.titleKey, value)} />
@@ -884,8 +897,8 @@ async function runExport(name: string, versionText: string, confirmOverLimit: bo
       state.noteExported();
     }
     downloadFile(new Blob([result.bytes], { type: "application/octet-stream" }), `${name}.mcaddon`);
-    const { total, shared, graph, detail, warning } = result.uiStats;
-    setMessage(`导出完成。chest_screen.json 共 ${total} 字节（共享 ${shared}，任务图 ${graph}，详情 ${detail}）。${warning ? "已达到 1 MiB 提示阈值，设备载入上限待实测。" : ""}`);
+    const { total, shared, graph, detail, warning, averageDetail, maxDetail, components } = result.uiStats;
+    setMessage(`导出完成。chest_screen.json 共 ${total} 字节（共享 ${shared}，任务图 ${graph}，详情 ${detail}）。每项详情平均 ${averageDetail}，最大 ${maxDetail} 字节。\n组件占比 ${Object.entries(components).map(([name, bytes]) => `${name} ${(bytes / total * 100).toFixed(1)}%`).join(" · ")}。${warning ? "已达到 1 MiB 提示阈值，设备载入上限待实测。" : ""}`);
   } catch (error) {
     setMessage(errorMessage(error));
   } finally {

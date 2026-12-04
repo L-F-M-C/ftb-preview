@@ -84,6 +84,7 @@ type EditorState = {
   nudge: (dx: number, dy: number) => void;
   addQuest: (x: number, y: number) => void;
   addDep: (fromId: string, toId: string) => void;
+  setEdgeRoute: (index: number, route: NonNullable<Edge["route"]>) => void;
   setWaypoint: (edgeIndex: number, waypointIndex: number, x: number, y: number) => void;
   updateQuest: (id: string, patch: Partial<Quest>) => void;
   deleteSelection: () => void;
@@ -487,6 +488,13 @@ export const useEditor = create<EditorState>((set, get) => {
       }
       commit(next, state.lang);
     },
+    setEdgeRoute(index, route) {
+      const state = get();
+      const edges = pageEdges(state.config, state.campaignId, state.chapterId, state.pageId)
+        .map((edge, i) => i === index ? { ...edge, route } : edge);
+      commit(writeEdges(state.config, state.campaignId, state.chapterId, state.pageId, edges), state.lang,
+        { selection: { kind: "edge", index } });
+    },
     setWaypoint(edgeIndex, waypointIndex, x, y) {
       const state = get();
       const existing = currentPage(state.config, state.campaignId, state.chapterId, state.pageId)?.edges
@@ -497,7 +505,7 @@ export const useEditor = create<EditorState>((set, get) => {
         const point = { x: Math.round(x), y: Math.round(y) };
         if (waypointIndex >= waypoints.length) waypoints.push(point);
         else waypoints[waypointIndex] = point;
-        return { ...edge, waypoints };
+        return { ...edge, route: "manual" as const, waypoints };
       });
       commit(writeEdges(state.config, state.campaignId, state.chapterId, state.pageId, edges), state.lang, { selection: { kind: "edge", index: edgeIndex } });
     },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { edgePolyline } from "../../src/editor/edgeGeometry";
+import { edgePolyline, routeBends } from "../../src/editor/edgeGeometry";
 import { pageEdges } from "../../src/schema/edges";
 import { loadSampleConfig } from "../../src/schema/sample";
 
@@ -21,7 +21,7 @@ describe("edge geometry", () => {
 
 describe("orthogonal edge routing", () => {
   const from = { id: "a", shape: "circle", x: 40, y: 70 } as const;
-  const points = (x: number, y: number) => edgePolyline([from, { id: "b", shape: "circle", x, y }], { from: "a", to: "b" });
+  const points = (x: number, y: number) => edgePolyline([from, { id: "b", shape: "circle", x, y }], { from: "a", to: "b", route: "orthogonal" });
 
   it("connects aligned nodes directly, and uses a horizontal-first elbow when offset", () => {
     expect(points(100, 70)).toEqual([{ x: 57, y: 70 }, { x: 83, y: 70 }]);
@@ -34,4 +34,12 @@ describe("orthogonal edge routing", () => {
     expect(points(48, 20)).toEqual([{ x: 48, y: 55 }, { x: 48, y: 37 }]);
     expect(points(58, 70)).toEqual([]);
   });
+});
+
+it("routes axis-first 45° and free-angle paths and retains manual points", () => {
+  const start = { x: 20, y: 20 }, end = { x: 120, y: 60 };
+  expect(routeBends(start, end, "diagonal")).toEqual([{ x: 80, y: 20 }]);
+  expect(routeBends(start, end, "angled")).toEqual([{ x: 53, y: 20 }]);
+  expect(routeBends(end, start, "diagonal")).toEqual([{ x: 60, y: 60 }]);
+  expect(routeBends(start, end, "manual", [{ x: 35, y: 40 }])).toEqual([{ x: 35, y: 40 }]);
 });

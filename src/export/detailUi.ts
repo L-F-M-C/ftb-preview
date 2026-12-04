@@ -31,18 +31,37 @@ function gate(marker: string, slot: number, control: UiControl): UiControl {
 export const VANILLA_TOOLTIP = "textures/ui/purpleBorder";
 const enabled = "|enabled|";
 
-function tooltipButton(actionSlot: number, x: number, y: number, title: string, info: Record<string, UiControl>[]): UiControl {
+export function tooltipBounds(x: number, y: number, text: readonly string[], panelHeight = 224) {
+  const widths = text.map(line => [...line].reduce((length, char) =>
+    length + (/[^\u0000-\u00ff]/u.test(char) ? 9 : char === " " ? 3 : 6), 0));
+  const contentWidth = Math.max(82, Math.min(175, Math.max(0, ...widths)));
+  const rows = Math.max(1, ...widths.map(width => Math.ceil(width / contentWidth)));
+  const width = contentWidth + 10;
+  const titleHeight = Math.min(panelHeight - 28, rows * 11);
+  const height = 20 + titleHeight;
+  const left = x + width <= 346 ? 0 : Math.max(4 - x, 20 - width);
+  const top = y + 24 + height <= panelHeight - 4 ? 24 :
+    y - height - 4 >= 4 ? -height - 4 : Math.max(4 - y, panelHeight - height - 4 - y);
+  return { left, top, width, height, titleHeight };
+}
+
+function tooltipButton(actionSlot: number, x: number, y: number, title: string, info: Record<string, UiControl>[], language?: LangPack): UiControl {
   const size = 20;
-  const tooltipWidth = 152;
+  const text = [language?.en_US[title], language?.zh_CN[title]].filter((value): value is string => value !== undefined);
+  const layout = tooltipBounds(x, y, [...text, "000/000  Click to submit"]);
+  const { left, top, width, height, titleHeight } = layout;
   const active = button("claim", actionSlot, x, y, size, enabled).controls![2].press;
   active.size = [size, size];
   active.controls = [{ highlight: {
-    ...box(x > 175 ? size - tooltipWidth : 0, size + 4, tooltipWidth, 35),
+    ...box(left, top, width, height),
     type: "panel", layer: 18,
     controls: [
       { background: { ...image("chest_panel_shade"), texture: VANILLA_TOOLTIP } },
-      { name: label(title, 5, 4, tooltipWidth - 10) },
-      ...info,
+      { name: { ...label(title, 5, 4, width - 10, titleHeight), allow_clipping: false } },
+      ...info.map(group => Object.fromEntries(Object.entries(group).map(([name, control]) => [name, {
+        ...control, offset: [control.offset?.[0] ?? 5, titleHeight + 5],
+        size: [Math.max(1, width - Number(control.offset?.[0] ?? 5) - 5), 12],
+      } as UiControl]))),
     ],
   } }];
   // A separate hover target omits container button mappings until the action is available.
@@ -98,7 +117,7 @@ function button(text: string, slot: number, x: number, y: number, width: number,
 const states = ["locked", "active", "claimable", "complete"];
 const rewards = ["locked", "reward", "pending", "claimed"];
 
-export function questDetailUi(quest: Quest, id: string, d: number): UiControl {
+export function questDetailUi(quest: Quest, id: string, d: number, language?: LangPack): UiControl {
   const prefix = `tzgq.detail.${id}`;
   const footerY = 201;
   return gate(detailMarker(id), 0, {
@@ -134,7 +153,7 @@ export function questDetailUi(quest: Quest, id: string, d: number): UiControl {
                 } },
                 { pending: gate("|pending|", slot, label("tzgq.ui.pending", 67, 18, 80)) },
                 { submit: gate("|ready|", slot, { ...label("tzgq.ui.detail_click_submit", 67, 18, 80), color: [1, 0.75, 0.2] }) },
-              ]) },
+              ], language) },
             ];
           }),
           ...quest.rewards.slice(0, DETAIL_LIMIT).flatMap((reward, i) => {
@@ -151,7 +170,7 @@ export function questDetailUi(quest: Quest, id: string, d: number): UiControl {
               { [`reward_target_${i}`]: tooltipButton(d + 23 + i, x, y, `${prefix}.reward.${i}`, [
                 ...rewards.map(status => ({ [status]: gate(`|${status}|`, slot, label(`tzgq.ui.${status}`, 5, 18, 142)) })),
                 { claim: gate("|available|", slot, { ...label("tzgq.ui.detail_click_claim", 5, 18, 142), color: [1, 0.75, 0.2] }) },
-              ]) },
+              ], language) },
             ];
           }),
           { inspect: button("inspect", d + 1, 16, footerY, 80, "|enabled|") },

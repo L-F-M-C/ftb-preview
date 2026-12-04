@@ -1,21 +1,19 @@
 import { visualFrameShape, type SkinId } from "../skin/frames";
-import type { Shape } from "../schema/quest";
+import type { Edge, Shape } from "../schema/quest";
 import { NODE_HALF, type Point } from "./geometry";
 
 type Node = Point & { id: string; shape?: Shape };
 
 export function edgePolyline(
   quests: readonly Node[],
-  edge: { from: string; to: string; waypoints?: readonly Point[] },
+  edge: Pick<Edge, "from" | "to" | "route"> & { waypoints?: readonly Point[] },
   skin: SkinId = "prototype",
 ): Point[] {
   const from = quests.find((quest) => quest.id === edge.from);
   const to = quests.find((quest) => quest.id === edge.to);
   if (!from || !to) return [];
-  const dx = Math.abs(to.x - from.x);
-  const dy = Math.abs(to.y - from.y);
-  const bend = dx && dy && dx !== dy ? [{ x: to.x, y: from.y }] : [];
-  const path = [from, ...(edge.waypoints?.length ? edge.waypoints : bend), to];
+  const route = edge.route ?? (edge.waypoints?.length ? "manual" : "diagonal");
+  const path = [from, ...routeBends(from, to, route, edge.waypoints), to];
   const start = exitFrame(from, path, skin);
   const end = exitFrame(to, [...path].reverse(), skin);
   if (!start || !end) return [];
@@ -25,6 +23,23 @@ export function edgePolyline(
   return [start.point, ...path.slice(start.segment + 1, lastSegment + 1), end.point]
     .map(({ x, y }) => ({ x: Math.round(x), y: Math.round(y) }))
     .filter((point, index, points) => index === 0 || point.x !== points[index - 1].x || point.y !== points[index - 1].y);
+}
+
+export function routeBends(from: Point, to: Point, route: NonNullable<Edge["route"]>, waypoints: readonly Point[] = []): readonly Point[] {
+  if (route === "manual") return waypoints;
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  if (!dx || !dy || Math.abs(dx) === Math.abs(dy)) return [];
+  if (route === "orthogonal") return [{ x: to.x, y: from.y }];
+  const excess = Math.abs(Math.abs(dx) - Math.abs(dy));
+  if (route === "angled") {
+    return Math.abs(dx) > Math.abs(dy)
+      ? [{ x: from.x + Math.round(dx / 3), y: from.y }]
+      : [{ x: from.x, y: from.y + Math.round(dy / 3) }];
+  }
+  return Math.abs(dx) > Math.abs(dy)
+    ? [{ x: from.x + Math.sign(dx) * excess, y: from.y }]
+    : [{ x: from.x, y: from.y + Math.sign(dy) * excess }];
 }
 
 function exitFrame(node: Node, path: readonly Point[], skin: SkinId) {

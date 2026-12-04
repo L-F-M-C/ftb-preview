@@ -67,7 +67,7 @@ export async function buildLayouts(config: QuestConfig): Promise<{ pages: BuiltP
             nodes: onPage
               .map((quest) => ({ id: quest.id, x: quest.x, y: quest.y, shape: questShape(quest) }))
               .sort((left, right) => left.id.localeCompare(right.id)),
-            edges: edges.map((edge) => ({ from: edge.from, to: edge.to, waypoints: edge.waypoints ?? [] })),
+            edges: edges.map((edge) => ({ from: edge.from, to: edge.to, route: edge.route, waypoints: edge.waypoints ?? [] })),
           },
         });
       }

@@ -250,7 +250,7 @@ export function GraphCanvas() {
                   fill="none"
                   stroke={selected ? "#ffffff55" : "transparent"}
                   strokeWidth={selected ? STROKE + 1 : STROKE}
-                  strokeLinejoin="miter"
+                  strokeLinejoin="round"
                   strokeLinecap="square"
                   onPointerDown={(event) => {
                     if (space.current || event.button === 1) return;
@@ -263,7 +263,7 @@ export function GraphCanvas() {
                     setWaypoint(index, edge.waypoints?.length ?? 0, point.x, point.y);
                   }}
                 />
-                {selected && waypoints?.map((point, pointIndex) => (
+                {selected && (!edge.route || edge.route === "manual") && waypoints?.map((point, pointIndex) => (
                   <circle
                     key={pointIndex}
                     cx={point.x}

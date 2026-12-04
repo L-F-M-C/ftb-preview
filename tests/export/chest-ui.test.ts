@@ -1,3 +1,6 @@
+import { factorChestDetails } from "../../src/export/chestTemplates";
+import { questDetailUi, tooltipBounds } from "../../src/export/detailUi";
+import { expandChestTemplates } from "../../src/export/chestTemplates";
 import { expect, it } from "vitest";
 import { buildPackFiles } from "../../src/export/mcaddon";
 import { selfCheck } from "../../src/export/selfCheck";
@@ -27,7 +30,9 @@ it("exports the native chest route and rejects a swapped fixed container slot", 
   expect(files.has("Quests_RP/models/entity/quest_book_view.geo.json")).toBe(true);
   expect(files.has("Quests_RP/textures/tzgq_entity/quest_book_view.png")).toBe(true);
   const path = "Quests_RP/ui/chest_screen.json";
-  const ui = JSON.parse(new TextDecoder().decode(files.get(path)));
+  const rawUi = JSON.parse(new TextDecoder().decode(files.get(path)));
+  expect(Object.keys(rawUi).some(key => key.startsWith("tzgq_tpl_tooltip_"))).toBe(true);
+  const ui = expandChestTemplates(rawUi);
   const route = built.pages.find(page => page.pageId === "route")!;
   const pageKey = `tzgq_page_${route.layoutId}`;
   const container = ui.tzgq_quest_book.controls[0].tzgq_data;
@@ -48,6 +53,16 @@ it("exports the native chest route and rejects a swapped fixed container slot", 
   expect(uiStats.total).toBe(files.get(path)!.length);
   expect(uiStats.graph + uiStats.shared + uiStats.detail).toBe(uiStats.total);
   expect(uiStats.detail).toBeGreaterThan(0);
+  expect(Object.values(uiStats.components).reduce((sum, value) => sum + value, 0)).toBe(uiStats.total);
+  const definitions = built.pages.flatMap(page => (page.details ?? []).map(({ id, quest }) => ({
+    [`tzgq_detail_${id}`]: questDetailUi(quest, id, page.detailStart!),
+  })));
+  const instances = structuredClone(definitions);
+  const templates = factorChestDetails(instances);
+  const document = { ...templates, instances };
+  expect(expandChestTemplates(document).instances).toEqual(definitions);
+  expect(JSON.stringify(document).length).toBeLessThan(JSON.stringify(definitions).length);
+  expect(() => expandChestTemplates({ root: { "x@chest.tzgq_tpl_missing": {} } })).toThrow(/缺少模板/);
   const detailKey = `tzgq_detail_${route.details![0].id}`;
   expect(controls[detailKey].collection_index).toBe(0);
   const body = controls[detailKey].controls.find((group: Record<string, unknown>) => group.body).body;
@@ -81,4 +96,15 @@ it("exports the native chest route and rejects a swapped fixed container slot", 
   entity["minecraft:entity"].description.is_summonable = false;
   files.set(entityPath, new TextEncoder().encode(JSON.stringify(entity)));
   expect(selfCheck(files, required).join("\n")).toMatch(/quest_book_view.json.*必须允许脚本召唤/);
+});
+
+it("sizes bilingual tooltips and flips them inside the panel", () => {
+  const short = tooltipBounds(85, 65, ["Reward", "奖励"]);
+  const long = tooltipBounds(325, 174, ["一段更长的奖励说明。".repeat(6), "A reward"]);
+  expect(long.width).toBeGreaterThan(short.width);
+  expect(long.height).toBeGreaterThan(short.height);
+  expect(long.left).toBeLessThan(0);
+  expect(long.top).toBeLessThan(0);
+  expect(325 + long.left + long.width).toBeLessThanOrEqual(346);
+  expect(174 + long.top).toBeGreaterThanOrEqual(4);
 });

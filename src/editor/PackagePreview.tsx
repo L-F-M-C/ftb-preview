@@ -1,3 +1,5 @@
+import { publicUrl } from "../publicUrl";
+import { expandChestTemplates } from "../export/chestTemplates";
 import { useComparison } from "./useComparison";
 import { canvasSize, GUI_SCALES, SCREEN_PRESETS } from "./canvasFit";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -68,7 +70,7 @@ export function PackagePreview({ reference }: { reference: string | null }) {
           template, uploads, loadFrame: fetchAsset, confirmOverLimit: true,
         }, true);
         if (canceled) return;
-        const chest = readJson<Record<string, UiControl>>(result.files, UI_FILE)!;
+        const chest = expandChestTemplates(readJson<Record<string, UiControl>>(result.files, UI_FILE)!);
         const root = chest.tzgq_quest_book.controls![0].tzgq_data;
         const entries = root.controls ?? [];
         const shared = entries.filter(group => !Object.keys(group).some(name => name.startsWith("tzgq_page_") || name.startsWith("tzgq_detail_")));
@@ -77,7 +79,10 @@ export function PackagePreview({ reference }: { reference: string | null }) {
           .map(([name, page]) => [name, { ...root, controls: [...shared, ...(page.controls ?? []),
             ...entries.filter(group => Object.keys(group)[0].startsWith(`tzgq_detail_${name.slice("tzgq_page_".length)}-`)),
           ] }]));
-        const textures = new Map<string, Texture>();
+        const textures = new Map<string, Texture>([[VANILLA_TOOLTIP, {
+          url: publicUrl("skin/ui/purpleBorder.png"), pixels: [16, 16],
+          metadata: { nineslice_size: 4, base_size: [16, 16] },
+        }]]);
         for (const [path, bytes] of result.files) {
           if (!path.startsWith("Quests_RP/textures/") || !path.endsWith(".png")) continue;
           const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: "image/png" }));
@@ -352,11 +357,10 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
     style={{ ...style,
       color: control.color && `rgb(${control.color.map((channel) => channel * 255).join(" ")})`,
       textAlign: control.text_alignment === "center" ? "center" : undefined,
-      ...(textureKey === VANILLA_TOOLTIP ? { background: "#100010f5", border: "2px solid #360079" } : {}),
       overflow: control.clips_children ? "hidden" : undefined }}>
     {texture ? <UiTexture texture={texture} width={rect.width} height={rect.height} tiled={control.tiled} /> :
       fallback && <img src={fallback} width={rect.width} height={rect.height} alt="" />}
-    {control.type === "label" && <span title={label} style={name === "description" ? { whiteSpace: "normal" } : undefined}>{label}</span>}
+    {control.type === "label" && <span title={label} style={(name === "description" || name === "name") ? { whiteSpace: "normal", overflowWrap: "anywhere" } : undefined}>{label}</span>}
     {drawChildren(control, rect, scene, slot)}
   </div>;
 }

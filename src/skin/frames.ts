@@ -45,3 +45,7 @@ export function resolveStateIcon(icon: string, state: QuestState) {
 export function resolveChapterBackground() {
   return "skin/quests/chapter_view_background.png";
 }
+
+export function resolveNodeHover(skin: SkinId, shape: Shape) {
+  return `${TEMPLATE_TEXTURES}start_hover_${visualFrameShape(skin, shape)}.png`;
+}

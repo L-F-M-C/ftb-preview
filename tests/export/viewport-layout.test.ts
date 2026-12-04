@@ -42,15 +42,12 @@ it("keeps the generated page and its raster endpoints at 1:1 on both GUI screens
     expect(start).toEqual({ x: edge.x + 19, y: edge.y + 43, width: 34, height: 34 });
     expect(end).toEqual({ x: edge.x + 95, y: edge.y + 23, width: 34, height: 34 });
     const alpha = (x: number, y: number) => pixels[(y - edge.y) * 4 * (632 * 4 + 1) + (x - edge.x) * 16 + 4];
-    const startX = start.x + start.width;
-    const startY = start.y + start.height / 2;
-    const endX = end.x + end.width / 2;
-    const endY = end.y + end.height;
-    const edgeGeometry = { from: "ready", to: "supplies" };
-    const points = edgePolyline(config.campaigns[0].quests, edgeGeometry, skin.id);
-    expect(points[0]).toEqual({ x: startX - edge.x, y: startY - edge.y });
-    expect(points.at(-1)).toEqual({ x: endX - edge.x, y: endY - edge.y });
-    expect([alpha(startX, startY), alpha(endX, endY)]).toEqual([255, 255]);
+    const points = edgePolyline(config.campaigns[0].quests, { from: "ready", to: "supplies" }, skin.id);
+    expect(points).toEqual([{ x: 53, y: 60 }, { x: 92, y: 60 }, { x: 100, y: 52 }]);
+    const endpoint = points.at(-1)!;
+    expect(Math.hypot(endpoint.x + edge.x - end.x - 17, endpoint.y + edge.y - end.y - 17)).toBeCloseTo(17, 0);
+    expect(alpha(start.x + start.width, start.y + 17)).toBe(255);
+    expect(alpha(edge.x + endpoint.x - 1, edge.y + endpoint.y + 1)).toBe(255);
   }
 });
 

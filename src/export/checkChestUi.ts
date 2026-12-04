@@ -1,3 +1,4 @@
+import { expandChestTemplates } from "./chestTemplates";
 import { DETAIL_SLOTS, VANILLA_TOOLTIP, detailMarker } from "./detailUi";
 import { CHEST_TITLE } from "./chestUi";
 import { LOGICAL_VANILLA, VANILLA_ICONS } from "../skin/vanilla-icons";
@@ -22,8 +23,8 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
     }
   } catch { fail("无法解析 _ui_defs.json"); }
   let doc;
-  try { doc = JSON.parse(new TextDecoder().decode(raw)); }
-  catch { return [`${path}：无法解析容器界面`]; }
+  try { doc = expandChestTemplates(JSON.parse(new TextDecoder().decode(raw))); }
+  catch (error) { return [`${path}：无法解析容器界面（${error instanceof Error ? error.message : error}）`]; }
   const routes = doc.small_chest_screen?.modifications?.[0]?.value;
   const matches = Array.isArray(routes) ? routes.filter(route => route.$screen_content === "chest.tzgq_quest_book") : [];
   const shell = doc.tzgq_quest_book?.controls?.[0]?.tzgq_data as UiControl | undefined;

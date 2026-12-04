@@ -1,7 +1,6 @@
-import { useId } from "react";
 import type { QuestState } from "../export/contract";
 import type { Shape } from "../schema/quest";
-import { resolveFrame, resolvePanelTexture, visualFrameShape, type SkinId } from "../skin/frames";
+import { resolveFrame, resolveNodeHover, resolvePanelTexture, visualFrameShape, type SkinId } from "../skin/frames";
 import { publicUrl } from "../publicUrl";
 import { NODE_HALF, NODE_SIZE } from "./geometry";
 
@@ -15,7 +14,6 @@ export function NodeArtwork({ skin, shape, state, icon, selected }: {
   icon?: string | null;
   selected: boolean;
 }) {
-  const id = useId();
   const visualShape = visualFrameShape(skin, shape);
   const source = resolveFrame(skin, shape, state);
   const frame = source && publicUrl(source);
@@ -23,11 +21,8 @@ export function NodeArtwork({ skin, shape, state, icon, selected }: {
   return <svg className="node-artwork" width={NODE_SIZE} height={NODE_SIZE}
     viewBox={`0 0 ${NODE_SIZE} ${NODE_SIZE}`} aria-hidden="true">
     {frame && <>
-      <defs><mask id={id} maskContentUnits="userSpaceOnUse" style={{ maskType: "alpha" }}>
-        <image href={frame} width={NODE_SIZE} height={NODE_SIZE} />
-      </mask></defs>
       <image className="node-frame" href={frame} width={NODE_SIZE} height={NODE_SIZE} />
-      <image className="node-hover" href={publicUrl(resolvePanelTexture("hover"))} mask={`url(#${id})`}
+      <image className="node-hover" href={publicUrl(resolveNodeHover(skin, shape))}
         width={NODE_SIZE} height={NODE_SIZE} preserveAspectRatio="none" />
     </>}
     {icon && <image className="node-icon" href={icon} x={7} y={7} width={20} height={20} />}

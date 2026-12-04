@@ -1,3 +1,5 @@
+import { factorChestDetails } from "./chestTemplates";
+import type { LangPack } from "../schema/lang";
 import { CANVAS_X, CANVAS_Y } from "../editor/geometry";
 import { resolveForeground } from "../skin/vanilla-icons";
 import { hasTag, questDetailUi } from "./detailUi";
@@ -39,8 +41,12 @@ function viewportSurfaces(): Record<string, UiControl>[] {
   ];
 }
 
-export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<string>) {
-  return {
+export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<string>, language?: LangPack) {
+  const details = pages.flatMap(page => (page.details ?? []).map(({ id, quest }) => ({
+    [`tzgq_detail_${id}`]: questDetailUi(quest, id, page.detailStart!, language),
+  })));
+  const templates = factorChestDetails(details);
+  return { ...templates,
     namespace: "chest",
     small_chest_screen: {
       "$new_container_title|default": "$container_title",
@@ -62,9 +68,7 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
         controls: [
           ...viewportSurfaces(),
           ...pages.map(page => ({ [`tzgq_page_${page.layoutId}`]: pageUi(page, uploadedIcons) })),
-          ...pages.flatMap(page => (page.details ?? []).map(({ id, quest }) => ({
-            [`tzgq_detail_${id}`]: questDetailUi(quest, id, page.detailStart!),
-          }))),
+          ...details,
         ],
       } }],
     },
@@ -164,7 +168,7 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, uploaded
   controls.push({ press: {
     ...box([0, 0], ["100%", "100%"], 5), type: "button", collection_index: slot, bindings: [details],
     button_mappings: clickMappings, sound_name: "random.click", consume_hover_events: true, hover_control: "highlight",
-    controls: [{ highlight: { ...image("textures/tzgq/start_hover", [0, 0], ["100%", "100%"], 5), alpha: 0.2 } }],
+    controls: [{ highlight: { ...image(kind === "quest" ? `textures/tzgq/start_hover_${action.shape}` : "textures/tzgq/start_hover", [0, 0], ["100%", "100%"], 5), alpha: 0.2 } }],
   } });
   return { ...box(offset, size, 3), type: "collection_panel", collection_name: COLLECTION, controls };
 }
