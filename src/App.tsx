@@ -14,7 +14,7 @@ import { ACTIVE, CLAIMABLE, COMPLETE, LOCKED, UNLOCK_WARNING, type QuestState } 
 import { buildPack } from "./export/mcaddon";
 import { loadTemplate, fetchAsset } from "./export/loadTemplate";
 import { exportGate, validate, type Issue } from "./schema/validate";
-import { questDepMode, questShape, type Condition, type Quest } from "./schema/quest";
+import { shapes, questDepMode, questShape, type Condition, type Quest } from "./schema/quest";
 import { editorIconChoices, shownIcon } from "./skin/itemArt";
 import { skinView } from "./skin/vanilla-icons";
 import { isUploadIconId } from "./skin/uploads";
@@ -566,7 +566,6 @@ function Inspector({ advanced }: { advanced: boolean }) {
       <button className="ghost" onClick={() => state.resizePage(WIDE_PAGE.width, WIDE_PAGE.height)}>{uiText("横向宽页 512×200")}</button>
     </div>
     </details>}
-    {(page.width > STARTER_PAGE.width || page.height > STARTER_PAGE.height) && <p className="text-amber-300">{uiText("此页超过起步尺寸，需实机验证。")}</p>}
     {state.clipboard && <button className="ghost" onClick={() => { if (!state.pasteNodes()) state.notifyPlacement(); }}>{uiText("粘贴节点")}</button>}
   </>;
 }
@@ -633,7 +632,7 @@ function QuestForm({ quest, quests, campaignId, advanced, onChange }: { quest: Q
 
       <label className="block">{uiText("形状")}
         <select className="mt-1 w-full rounded bg-stone-800 px-2 py-1" value={questShape(quest)} onChange={(event) => onChange({ shape: event.target.value as Quest["shape"] })}>
-          {["circle", "square", "star", "star_small", "normal", "milestone"].map((shape) => <option key={shape}>{shape}</option>)}
+          {shapes.map((shape) => <option key={shape} value={shape}>{uiText(({ circle: "圆形", square: "方形", diamond: "菱形" })[shape])}</option>)}
         </select>
         <small className="field-hint">{uiText("控制任务节点边框的样式。")}</small>
       </label>

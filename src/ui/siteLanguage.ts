@@ -1,6 +1,9 @@
 import { useEditor } from "../store/editorStore";
 
 const english: Record<string, string> = {
+  "圆形": "Circle",
+  "方形": "Square",
+  "菱形": "Diamond",
   "导入主包": "Import main pack",
   "正在读取主包…": "Reading main pack…",
   "已识别 {n} 项物品或方块": "Recognized {n} items or blocks",

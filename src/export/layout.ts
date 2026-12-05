@@ -1,6 +1,6 @@
 import { pageEdges } from "../schema/edges";
 import { CANVAS_X, CANVAS_Y, frameSize, screenSize, SHELL_VERSION } from "../editor/geometry";
-import { questShape, type Chapter, type Page, type Quest, type QuestConfig } from "../schema/quest";
+import { normalizeShape, questShape, type Chapter, type Page, type Quest, type QuestConfig } from "../schema/quest";
 import { DETAIL_SLOTS } from "./detailUi";
 import { DETAIL_TOKEN } from "./contract";
 
@@ -171,14 +171,10 @@ function place(
       index,
       offset,
       size,
-      shape: quest ? questShapeSafe(quest.shape) : undefined,
+      shape: quest ? normalizeShape(quest.shape) : undefined,
       icon: quest?.icon ?? (action.kind === "chapter" ? chapters.find(({ id }) => id === action.id)?.icon : undefined),
     };
   });
-}
-
-function questShapeSafe(shape: string | undefined): string {
-  return shape ?? "normal";
 }
 
 async function sha256Hex(text: string): Promise<string> {

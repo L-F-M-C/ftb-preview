@@ -1,10 +1,10 @@
 import { visualFrameShape, type SkinId } from "../skin/frames";
-import type { Edge, Shape } from "../schema/quest";
-import { frameSize, NODE_SIZE, type Point } from "./geometry";
+import type { Edge } from "../schema/quest";
+import { frameSize, type Point } from "./geometry";
 
 type RouteEdge = Pick<Edge, "from" | "to" | "route"> & { waypoints?: readonly Point[] };
 
-type Node = Point & { id: string; shape?: Shape; frameSize?: number };
+type Node = Point & { id: string; shape?: string; frameSize?: number };
 
 export function edgePolyline(
   quests: readonly Node[],
@@ -71,14 +71,11 @@ export function routeBends(from: Point, to: Point, route: NonNullable<Edge["rout
 
 function exitFrame(node: Node, path: readonly Point[], skin: SkinId) {
   const shape = visualFrameShape(skin, node.shape ?? "normal");
-  const prototype = shape === "normal" || shape === "milestone";
-  // The legacy sprites have transparent padding. Their foreground occupies 20 px.
-  const half = frameSize(node) * (prototype ? 10 / NODE_SIZE : 0.5);
-  const rectangular = prototype || shape === "square";
+  const half = frameSize(node) / 2;
   const inside = ({ x, y }: Point) => {
     const dx = Math.abs(x - node.x);
     const dy = Math.abs(y - node.y);
-    return (rectangular ? Math.max(dx, dy) : Math.hypot(dx, dy)) <= half;
+    return (shape === "diamond" ? dx + dy : shape === "square" ? Math.max(dx, dy) : Math.hypot(dx, dy)) <= half;
   };
   for (let segment = 0; segment < path.length - 1; segment++) {
     const from = path[segment];

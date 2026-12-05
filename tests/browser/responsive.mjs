@@ -160,7 +160,7 @@ try {
     await desktop.getByRole("button", { name: "玩家视角" }).click();
     const readyButton = desktop.locator(".package-shell").getByRole("button", { name: "Set Out", exact: true });
     assert.equal(await readyButton.evaluate((button) => button.parentElement.querySelector(".tzgq-frame").dataset.texture),
-      "textures/tzgq/start_frame_normal_active");
+      "textures/tzgq/start_frame_circle_active");
     assert(Math.abs((await readyButton.boundingBox()).width - editingWidth) <= 2);
     await desktop.getByRole("button", { name: "编辑", exact: true }).click();
     await desktop.locator('[data-quest="ready"] svg').click();
@@ -355,7 +355,7 @@ try {
     await desktop.locator(".editor-tree").getByRole("button", { name: "+ 新页面" }).click();
     await assertPageRatio(512, 200);
     await desktop.getByText("还没有任务，双击画布添加").waitFor();
-    await desktop.getByText("此页超过起步尺寸，需实机验证。").waitFor();
+    assert.equal(await desktop.getByText("此页超过起步尺寸，需实机验证。").count(), 0);
     await desktop.getByRole("button", { name: "整行生成" }).click();
     const generator = desktop.getByRole("dialog", { name: "整行生成" });
     await generator.getByRole("spinbutton", { name: "数量" }).fill("1");
@@ -424,6 +424,13 @@ try {
     await readyNode.waitFor();
     const original = await readyNode.boundingBox();
     const full = await graph.boundingBox();
+    await desktop.mouse.move(original.x + original.width / 2, original.y + original.height / 2);
+    await desktop.mouse.down();
+    await desktop.mouse.move(full.x + full.width * .12, original.y + original.height / 2, { steps: 5 });
+    assert((await graph.locator("[data-edge-sprite]").evaluateAll(images =>
+      images.some(image => Number(image.getAttribute("x")) < -50))));
+    await graph.dispatchEvent("pointercancel");
+    await desktop.mouse.up();
     await desktop.mouse.dblclick(full.x + full.width * .12, full.y + full.height * .24);
     assert.equal(await graph.locator("[data-quest]").count(), 4);
     const after = await readyNode.boundingBox();

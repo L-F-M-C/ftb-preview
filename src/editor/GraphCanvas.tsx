@@ -230,7 +230,7 @@ export function GraphCanvas() {
             const selected = selection?.kind === "edge" && selection.index === index;
             return (
               <g key={`${edge.from}-${edge.to}-${index}`}>
-                <EdgeArtwork width={page.width} height={page.height} points={points} state={visual} />
+                <EdgeArtwork width={book.width} height={book.height} origin={inset} points={points} state={visual} />
                 <polyline
                   data-edge={`${edge.from}:${edge.to}`}
                   points={points.map((point) => `${point.x},${point.y}`).join(" ")}
@@ -324,8 +324,9 @@ export function GraphCanvas() {
   );
 }
 
-function EdgeArtwork({ width, height, points, state }: { width: number; height: number; points: Point[]; state: EdgeState }) {
-  const path = points.map(({ x, y }) => `${x},${y}`).join(" ");
+function EdgeArtwork({ width, height, origin, points, state }: { width: number; height: number; origin: Point; points: Point[]; state: EdgeState }) {
+  const { x: dx, y: dy } = origin;
+  const path = points.map(({ x, y }) => `${x + dx},${y + dy}`).join(" ");
   const sprite = useMemo(() => {
     if (!path.includes(" ")) return;
     const vertices = path.split(" ").map(point => { const [x, y] = point.split(",").map(Number); return { x, y }; });
@@ -334,6 +335,6 @@ function EdgeArtwork({ width, height, points, state }: { width: number; height: 
     for (const byte of image.bytes) binary += String.fromCharCode(byte);
     return { ...image, href: `data:image/png;base64,${btoa(binary)}` };
   }, [width, height, path, state]);
-  return sprite && <image x={sprite.x} y={sprite.y} width={sprite.width} height={sprite.height}
+  return sprite && <image data-edge-sprite x={sprite.x - dx} y={sprite.y - dy} width={sprite.width} height={sprite.height}
     preserveAspectRatio="none" href={sprite.href} pointerEvents="none" />;
 }

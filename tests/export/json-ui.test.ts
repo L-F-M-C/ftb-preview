@@ -32,7 +32,7 @@ describe("json ui", () => {
     expect(panel.controls!.find((group) => group.tzgq_canvas)!.tzgq_canvas.texture).toBeUndefined();
     expect(JSON.stringify(panel)).not.toContain("quests_background");
     expect(edge.layer!).toBeLessThan(ready.layer! + frame.layer!);
-    expect(JSON.stringify(ready.controls)).toContain(`${FRAME_PREFIX}normal_${CLAIMABLE}`);
+    expect(JSON.stringify(ready.controls)).toContain(`${FRAME_PREFIX}circle_${CLAIMABLE}`);
   });
 
   it("clips overflow in the preview artifact but rejects exporting the unsafe page", async () => {

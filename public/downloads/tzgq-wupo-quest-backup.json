@@ -261,7 +261,7 @@
             "titleKey": "tzgq.campaign.wupo.ch1_t6",
             "descriptionKey": "tzgq.campaign.wupo.ch1_t6_desc",
             "icon": "book",
-            "shape": "star",
+            "shape": "diamond",
             "deps": [
               "ch1_t5"
             ],
@@ -537,7 +537,7 @@
             "titleKey": "tzgq.campaign.wupo.ch2_t7",
             "descriptionKey": "tzgq.campaign.wupo.ch2_t7_desc",
             "icon": "book",
-            "shape": "star",
+            "shape": "diamond",
             "deps": [
               "ch2_t6"
             ],
@@ -752,7 +752,7 @@
             "titleKey": "tzgq.campaign.wupo.ch3_t6",
             "descriptionKey": "tzgq.campaign.wupo.ch3_t6_desc",
             "icon": "book",
-            "shape": "star",
+            "shape": "diamond",
             "deps": [
               "ch3_t5"
             ],
@@ -966,7 +966,7 @@
             "titleKey": "tzgq.campaign.wupo.ch4_t6",
             "descriptionKey": "tzgq.campaign.wupo.ch4_t6_desc",
             "icon": "book",
-            "shape": "star",
+            "shape": "diamond",
             "deps": [
               "ch4_t5"
             ],
@@ -1150,7 +1150,7 @@
             "titleKey": "tzgq.campaign.wupo.ch5_t6",
             "descriptionKey": "tzgq.campaign.wupo.ch5_t6_desc",
             "icon": "book",
-            "shape": "star",
+            "shape": "diamond",
             "deps": [
               "ch5_t5"
             ],
@@ -1366,7 +1366,7 @@
             "titleKey": "tzgq.campaign.wupo.ch6_t6",
             "descriptionKey": "tzgq.campaign.wupo.ch6_t6_desc",
             "icon": "book",
-            "shape": "star",
+            "shape": "diamond",
             "deps": [
               "ch6_t5"
             ],
@@ -1595,7 +1595,7 @@
             "titleKey": "tzgq.campaign.wupo.ch7_t7",
             "descriptionKey": "tzgq.campaign.wupo.ch7_t7_desc",
             "icon": "book",
-            "shape": "star",
+            "shape": "diamond",
             "deps": [
               "ch7_t6"
             ],
@@ -1915,7 +1915,7 @@
     "version": [
       1,
       0,
-      1
+      2
     ],
     "bpHeader": "b8c5f973-fbbc-4d45-94e0-55d1c6b54216",
     "bpData": "3fed3a3c-0164-4ad6-ab2e-20cfcd959fa2",
