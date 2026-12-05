@@ -1,5 +1,14 @@
 @import "tailwindcss";
 
+@font-face {
+  font-family: "Unifont";
+  src: url("./fonts/unifont-16.0.04.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+
 :root {
   color-scheme: dark;
   --bg: #0b0d11;
@@ -10,7 +19,8 @@
   --muted: #8d98a8;
   --accent: #8eb6ff;
   --accent-2: #243044;
-  font-family: "Segoe UI", "PingFang SC", "Noto Sans SC", sans-serif;
+  --editor-font: "Unifont", "Noto Sans SC", sans-serif;
+  font-family: var(--editor-font);
 }
 
 html,
@@ -31,6 +41,10 @@ select,
 textarea {
   font: inherit;
   color: inherit;
+}
+
+code, kbd, pre, samp {
+  font-family: var(--editor-font);
 }
 
 button {
@@ -858,7 +872,7 @@ dialog.modal-root[open] {
 
 .json-ui-scene {
   color: #f0f2f4;
-  font: 8px system-ui, sans-serif;
+  font: 8px var(--editor-font);
 }
 
 .json-ui-control {

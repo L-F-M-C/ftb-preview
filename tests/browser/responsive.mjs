@@ -129,6 +129,10 @@ try {
 
     const desktop = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await desktop.goto(url);
+    assert(await desktop.evaluate(async () => {
+      const faces = await document.fonts.load('16px "Unifont"', "任务书");
+      return faces.length === 1 && getComputedStyle(document.body).fontFamily.startsWith("Unifont");
+    }));
     await desktop.getByRole("button", { name: "网站语言" }).click();
     await desktop.getByRole("button", { name: "Player view", exact: true }).waitFor();
     await desktop.getByRole("button", { name: "Site language" }).click();
@@ -456,7 +460,9 @@ try {
     await rewardPicker.getByRole("button", { name: "Trial Token", exact: true }).click();
     assert.equal(await rewardPicker.getByLabel("物品").inputValue(), "Trial Token");
     assert.equal(await rewardPicker.locator("code").textContent(), "demo:token");
+    await desktop.locator(".save-status").filter({ hasText: "已保存到本浏览器" }).waitFor();
     await desktop.reload();
+    await readyNode.locator("svg").click();
     await desktop.locator(".inspector-quest summary", { hasText: "奖励" }).click();
     assert.equal(await rewardPicker.getByLabel("物品").inputValue(), "Trial Token");
     console.log("Responsive canvas, package preview, chapter navigation, shortcuts and download checks passed.");
